@@ -28,6 +28,8 @@ const appearance = {
   elements: {
     card: { background: "#FFFFFF", border: `1px solid ${T.line}`, boxShadow: "none" },
     formButtonPrimary: { fontWeight: 800, fontSize: "15px" },
+    formFieldInput: { fontSize: "16px" },   // <16px makes iOS zoom on focus and stick in standalone
+    otpCodeFieldInput: { fontSize: "18px" },
     footer: { display: "none" },
   },
 };
@@ -52,11 +54,14 @@ if ("serviceWorker" in navigator) {
       setInterval(check, 60 * 60 * 1000);
     }).catch(() => {});
 
-    // When a new service worker takes control, reload once so the fresh
-    // assets are actually shown (no more "close all tabs" dance).
+    // When a NEW service worker replaces an old one, reload once so fresh
+    // assets show. controllerchange also fires the first time a SW claims a
+    // fresh page — reloading then would double-play the splash, so only
+    // reload if this page was already controlled (i.e. a real version swap).
+    const hadController = !!navigator.serviceWorker.controller;
     let reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (reloaded) return;
+      if (!hadController || reloaded) return;
       reloaded = true;
       window.location.reload();
     });
