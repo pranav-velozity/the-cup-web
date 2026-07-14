@@ -11,6 +11,12 @@ import { enablePush, notifGranted } from "../lib/push.js";
 import { usePullToRefresh, pullIndicatorStyle } from "../lib/usePullToRefresh.js";
 
 // Swipe a tournament left to reveal Delete (organizer owns everything here).
+function fmtDate(d) {
+  if (!d) return "";
+  try { return new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); }
+  catch { return ""; }
+}
+
 function TournamentRow({ t, onOpen, onDelete }) {
   const [pos, setPos] = useState(0);   // resting: 0 or -88
   const [drag, setDrag] = useState(0);
@@ -30,7 +36,10 @@ function TournamentRow({ t, onOpen, onDelete }) {
         onTouchMove={(e) => { if (startX.current == null) return; const d = e.touches[0].clientX - startX.current; if (Math.abs(d) > 6) moved.current = true; setDrag(d); }}
         onTouchEnd={() => { const open = pos + drag < -44; setPos(open ? -88 : 0); setDrag(0); startX.current = null; }}
         onClick={() => { if (moved.current) return; if (pos < 0) { setPos(0); } else { onOpen(); } }}>
-        <b>{t.name}</b>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          <b style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</b>
+          <span className="muted" style={{ fontSize: 11.5, fontWeight: 600, flex: "0 0 auto" }}>{fmtDate(t.created_at)}</span>
+        </div>
         <p>{t.team_a_name} vs {t.team_b_name} · code {t.code}</p>
       </div>
     </div>
@@ -68,11 +77,12 @@ export default function Home() {
   const toggleSound = () => { const v = !snd; setSoundOn(v); setSnd(v); };
 
   const load = useCallback(() => {
+    const byDate = (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0);
     api("/api/organizer/tournaments")
-      .then((rows) => setTournaments(rows))
+      .then((rows) => setTournaments([...(rows || [])].sort(byDate)))
       .catch((e) => { setErr(e.message); setTournaments([]); });
     api("/api/player/tournaments")
-      .then((rows) => setJoined(rows || []))
+      .then((rows) => setJoined([...(rows || [])].sort(byDate)))
       .catch(() => setJoined([]));
     api("/api/player/notifications")
       .then((feed) => setUnseen(hasUnseen(feed)))
@@ -187,7 +197,10 @@ export default function Home() {
             <div className="lab" style={{ marginTop: 20 }}>Playing in</div>
             {joined.filter((j) => !(tournaments || []).some((o) => o.id === j.id)).map((t) => (
               <button key={t.id} className="act" onClick={() => go("board", { code: t.code })}>
-                <b>{t.name}</b>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                  <b style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</b>
+                  <span className="muted" style={{ fontSize: 11.5, fontWeight: 600, flex: "0 0 auto" }}>{fmtDate(t.created_at)}</span>
+                </div>
                 <p>{t.team_a_name} vs {t.team_b_name} · code {t.code}</p>
               </button>
             ))}
@@ -202,7 +215,7 @@ export default function Home() {
             Designed by Pranav
             <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, #D9C38A, transparent)" }} />
           </div>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}>TOTO · v2.2</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}>TOTO · v2.3</div>
         </div>
       </div>
     </div>
