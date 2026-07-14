@@ -431,3 +431,32 @@ body {
 .daytile-fmt { font-size: 11.5px; color: var(--mut); font-weight: 600; line-height: 1.35; margin-top: 9px; flex: 1; }
 .daytile-cnt { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 12px; font-weight: 700; }
 .daytile-edit { color: var(--green, #2E7D5B); }
+
+/* ---- broadcast ticker strip (one line, marquee) ---- */
+.tstrip { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+  overflow: hidden; box-shadow: 0 1px 3px rgba(27,42,34,.05); transition: background .4s, border-color .4s; }
+.tstrip.fresh { background: #EAF6EF; border-color: #BFE3CF; }
+.tstrip-track { display: flex; width: max-content; padding: 9px 0; }
+.tstrip-track.still { padding-left: 13px; }
+.tstrip-track.loop { animation: tmarq var(--tdur, 24s) linear infinite; }
+.tstrip.paused .tstrip-track.loop { animation-play-state: paused; }
+@keyframes tmarq { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tstrip-run { display: flex; flex: 0 0 auto; }
+.tstrip-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  font-size: 12.5px; font-weight: 600; padding-right: 26px; }
+@media (prefers-reduced-motion: reduce) { .tstrip-track.loop { animation: none; } }
+
+/* ---- home: continue card + watch input ---- */
+.continuecard { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; cursor: pointer;
+  background: #1B2A22; color: #fff; border: none; border-radius: 16px; padding: 14px 15px; margin-bottom: 14px;
+  box-shadow: 0 4px 14px rgba(27,42,34,.18); transition: transform .06s; }
+.continuecard:active { transform: scale(.985); }
+.continuecard .cc-sub { color: rgba(255,255,255,.62); font-size: 11.5px; margin-top: 2px; }
+.watchrow { display: flex; gap: 8px; margin-top: 11px; }
+.watchrow input { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 10px 13px;
+  font: inherit; font-size: 14px; letter-spacing: .12em; background: #fff; }
+.watchrow input:focus { outline: none; border-color: var(--green, #2E7D5B); }
+.watchrow button { border: none; border-radius: 12px; padding: 10px 15px; background: #EEF1EC; color: var(--ink);
+  font-weight: 700; font-size: 13px; cursor: pointer; }
+.watchrow button:disabled { opacity: .45; }
+.daytile-req { color: #B4530A; font-weight: 800; }

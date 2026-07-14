@@ -3,7 +3,8 @@ import { useUser } from "@clerk/clerk-react";
 import { useApi } from "../api.js";
 import { useNav } from "../store.jsx";
 import { Spinner } from "../components.jsx";
-import InstallPrompt from "../components/InstallPrompt.jsx";
+import InstallPrompt, { InstallButton } from "../components/InstallPrompt.jsx";
+import { getRecent } from "../lib/recent.js";
 import { soundOn, setSoundOn } from "../lib/sound.js";
 import { hasUnseen } from "./Notifications.jsx";
 import { enablePush, notifGranted } from "../lib/push.js";
@@ -45,7 +46,24 @@ export default function Home() {
   const [err, setErr] = useState(null);
   const [snd, setSnd] = useState(soundOn());
   const [unseen, setUnseen] = useState(false);
+  const [watch, setWatch] = useState("");
+  const [watchBusy, setWatchBusy] = useState(false);
+  const [watchErr, setWatchErr] = useState(null);
+  const recent = getRecent()[0] || null;
   const first = user?.firstName || "there";
+
+  const watchGo = async () => {
+    const c = watch.trim();
+    if (c.length !== 5) return;
+    setWatchBusy(true); setWatchErr(null);
+    try {
+      await api(`/api/score/${c}/board`);   // validate before navigating
+      go("board", { code: c });
+    } catch {
+      setWatchErr("No tournament found with that code.");
+    }
+    setWatchBusy(false);
+  };
 
   const toggleSound = () => { const v = !snd; setSoundOn(v); setSnd(v); };
 
@@ -102,6 +120,17 @@ export default function Home() {
 
         <InstallPrompt />
 
+        {recent && (
+          <button className="continuecard" onClick={() => go("board", { code: recent.code })}>
+            <span className="livedot" style={{ flex: "0 0 auto" }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <b style={{ fontSize: 14.5, display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Continue · {recent.name}</b>
+              <div className="cc-sub">{recent.role === "player" ? "You're playing" : recent.role === "organizer" ? "Your tournament" : "Watching"} · straight to the live board</div>
+            </div>
+            <span style={{ fontSize: 18, opacity: .6 }}>›</span>
+          </button>
+        )}
+
         <div className="tilepair">
           <button className="bigtile create" onClick={() => go("create")}>
             <div className="ic">
@@ -132,6 +161,14 @@ export default function Home() {
           </button>
         </div>
 
+        {watchErr && <div className="ban err" style={{ marginTop: 11 }}>{watchErr}</div>}
+        <div className="watchrow">
+          <input maxLength={5} inputMode="numeric" placeholder="Have a code? Watch live"
+            value={watch} onChange={(e) => { setWatch(e.target.value.replace(/\D/g, "")); setWatchErr(null); }}
+            onKeyDown={(e) => e.key === "Enter" && watchGo()} />
+          <button onClick={watchGo} disabled={watch.length !== 5 || watchBusy}>{watchBusy ? "…" : "Watch ›"}</button>
+        </div>
+
         <div className="lab" style={{ marginTop: 18 }}>Your tournaments</div>
         {tournaments === null ? <Spinner /> :
           tournaments.length === 0 ? (
@@ -157,13 +194,15 @@ export default function Home() {
           </>
         )}
 
+        <InstallButton />
+
         <div style={{ textAlign: "center", marginTop: 28, marginBottom: 4 }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#B68A2E", fontWeight: 700, fontSize: 12.5, letterSpacing: ".03em" }}>
             <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, transparent, #D9C38A)" }} />
             Designed by Pranav
             <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, #D9C38A, transparent)" }} />
           </div>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}>TOTO · v2.0</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}>TOTO · v2.1</div>
         </div>
       </div>
     </div>

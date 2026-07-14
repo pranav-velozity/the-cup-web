@@ -17,6 +17,7 @@ import Entry from "./screens/Entry.jsx";
 import Notifications, { hasUnseen } from "./screens/Notifications.jsx";
 import AdminView from "./screens/AdminView.jsx";
 import Gallery from "./screens/Gallery.jsx";
+import EditTournament from "./screens/EditTournament.jsx";
 
 function Shell() {
   const { screen, go, reset } = useNav();
@@ -35,7 +36,7 @@ function Shell() {
     home: <Home />, create: <Create />, join: <Join />, admin: <Admin />,
     hub: <Hub />, roster: <Roster />, pairings: <Pairings />,
     board: <Board />, entry: <Entry />, notifs: <Notifications />,
-    adminview: <AdminView />, gallery: <Gallery />,
+    adminview: <AdminView />, gallery: <Gallery />, edit: <EditTournament />,
   };
   const showNav = ["home", "hub", "board"].includes(screen);
 

@@ -4,7 +4,8 @@ import { useApi } from "../api.js";
 import { useNav } from "../store.jsx";
 import { useLiveBoard } from "../lib/useSocket.js";
 import { usePullToRefresh, pullIndicatorStyle } from "../lib/usePullToRefresh.js";
-import { Bar, Avatar, Spinner } from "../components.jsx";
+import { Bar, Avatar, Spinner, Ticker } from "../components.jsx";
+import { saveRecent } from "../lib/recent.js";
 
 // Small inline icon set for day headers + the view toggle.
 const ICONS = {
@@ -27,9 +28,7 @@ export default function Board() {
   const [openPairs, setOpenPairs] = useState({}); // dayIndex -> show idle pairs
   const [activeDay, setActiveDay] = useState(null);
   const [drag, setDrag] = useState(0);            // live horizontal swipe offset
-  const [tickerNew, setTickerNew] = useState(null);
   const touch = useRef(null);
-  const prevTop = useRef(null);
   const [flash, setFlash] = useState({});
   const prevScores = useRef({});
   const mineRef = useRef({ yourMatchIds: [], canScoreAll: false });
@@ -56,16 +55,15 @@ export default function Board() {
       setTimeout(() => setFlash({}), 950);
     }
 
-    // New ticker headline -> slide it in on top.
-    const top = b.ticker?.[0]?.id;
-    if (top && prevTop.current && top !== prevTop.current) {
-      setTickerNew(top);
-      setTimeout(() => setTickerNew(null), 1300);
-    }
-    prevTop.current = top;
-
     setBoard(b);
-  }, []);
+    // Remember this tournament so Home can offer one-tap "Continue".
+    saveRecent({
+      code,
+      name: b.name || `${b.teamA?.name} vs ${b.teamB?.name}`,
+      sub: `${b.teamA?.name} vs ${b.teamB?.name}`,
+      role: b.canScoreAll ? "organizer" : (b.yourMatchIds?.length ? "player" : "watching"),
+    });
+  }, [code]);
 
   const load = useCallback(() => {
     return api(`/api/score/${code}/board`).then(applyBoard).catch(() => {});
@@ -371,18 +369,8 @@ export default function Board() {
           <div style={{ width: `${100 - board.aShare}%`, background: B.color }} />
         </div>
 
-        {/* live feed — newest slides in on top */}
-        <div className="ticker">
-          {board.ticker?.length > 0
-            ? board.ticker.slice(0, 3).map((e) => (
-                <div key={e.id} className={`tickrow${e.id === tickerNew ? " new" : ""}`}>
-                  <span className="tickdot" style={{ background: e.side === "A" ? A.color : e.side === "B" ? B.color : "#C4CABD" }} />
-                  <span style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.text}</span>
-                  {e.hole != null && <span className="tickhole">H{e.hole}</span>}
-                </div>
-              ))
-            : <div className="tickrow" style={{ color: "var(--mut)", justifyContent: "center", fontWeight: 600 }}>Live updates appear here as holes are won</div>}
-        </div>
+        {/* live feed — one line, flows like a broadcast ticker */}
+        <Ticker items={board.ticker} colorA={A.color} colorB={B.color} />
 
         {/* day switcher — equal pills, swipe the strip for 3+ days */}
         {dayList.length > 0 && (

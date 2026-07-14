@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useApi, useScoreApi } from "../api.js";
-import { Bar, Avatar, Spinner } from "../components.jsx";
+import { Bar, Avatar, Spinner, Ticker } from "../components.jsx";
 import { enqueue, flush, pendingCount } from "../lib/outbox.js";
 import { playTap } from "../lib/sound.js";
 
@@ -116,6 +116,7 @@ export default function StrokeEntry({ code, matchId, back }) {
     <div className="screen">
       <Bar title="Board" onBack={back} />
       <div className="pad">
+        <Ticker items={board.ticker} colorA={A.color} colorB={B.color} style={{ marginTop: 0, marginBottom: 12 }} />
         <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
           Day {sd.dayIndex + 1} · Stroke play · {sd.format === "singles" ? "Singles" : "Scramble"}
         </div>

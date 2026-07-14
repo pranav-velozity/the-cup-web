@@ -76,3 +76,57 @@ export function Splash({ onDone }) {
 export function Spinner() {
   return <div className="center" style={{ padding: 50 }}><div className="spin" /></div>;
 }
+
+// One-line broadcast ticker: recent events flow right-to-left in a loop.
+// Static (latest first, no motion) until there are 3+ items; touch pauses it.
+// A brand-new headline briefly flashes the strip green.
+import { useEffect as _useEffect, useRef as _useRef, useState as _useState } from "react";
+export function Ticker({ items, colorA, colorB, style }) {
+  const [paused, setPaused] = _useState(false);
+  const [fresh, setFresh] = _useState(false);
+  const topRef = _useRef(null);
+
+  const list = (items || []).slice(0, 8);
+  _useEffect(() => {
+    const top = list[0]?.id;
+    if (top && topRef.current && top !== topRef.current) {
+      setFresh(true);
+      const t = setTimeout(() => setFresh(false), 1200);
+      return () => clearTimeout(t);
+    }
+    topRef.current = top;
+  }, [list[0]?.id]);
+  _useEffect(() => { topRef.current = list[0]?.id; }, []);
+
+  const dotFor = (e) => (e.side === "A" ? colorA : e.side === "B" ? colorB : "#C4CABD");
+  const loop = list.length >= 3;
+
+  if (!list.length) {
+    return (
+      <div className={`tstrip${fresh ? " fresh" : ""}`} style={style}>
+        <div className="tstrip-track still"><span className="tstrip-item" style={{ color: "var(--mut)" }}>Live updates appear here as play begins</span></div>
+      </div>
+    );
+  }
+
+  const run = (k) => (
+    <div className="tstrip-run" key={k} aria-hidden={k === "b"}>
+      {list.map((e, i) => (
+        <span key={`${k}-${e.id || i}`} className="tstrip-item">
+          <span className="tickdot" style={{ background: dotFor(e) }} />
+          {e.text}{e.hole != null ? ` · H${e.hole}` : ""}
+        </span>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className={`tstrip${fresh ? " fresh" : ""}${paused ? " paused" : ""}`} style={style}
+      onTouchStart={() => setPaused(true)} onTouchEnd={() => setPaused(false)} onTouchCancel={() => setPaused(false)}
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+      <div className={`tstrip-track${loop ? " loop" : " still"}`} style={loop ? { "--tdur": `${Math.max(16, list.length * 7)}s` } : undefined}>
+        {run("a")}{loop && run("b")}
+      </div>
+    </div>
+  );
+}

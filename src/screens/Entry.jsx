@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useApi, useScoreApi } from "../api.js";
 import { useNav } from "../store.jsx";
-import { Bar, Avatar, Spinner } from "../components.jsx";
+import { Bar, Avatar, Spinner, Ticker } from "../components.jsx";
 import { mscore, matchDone } from "../lib/scoring.js";
 import { enqueue, flush, pendingCount } from "../lib/outbox.js";
 import { playTap, playConfirm } from "../lib/sound.js";
@@ -105,6 +105,7 @@ export default function Entry() {
     <div className="screen" style={{ position: "relative" }}>
       <Bar title="Board" onBack={back} />
       <div className="pad">
+        <Ticker items={board.ticker} colorA={board.teamA.color} colorB={board.teamB.color} style={{ marginTop: 0, marginBottom: 12 }} />
         <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
           Day {m.dayIndex + 1} · Match play · {m.format === "scramble" ? "Scramble" : "Singles"} · Match {m.ordinal || ""}
           {m.pph > 1 ? ` · ${m.pph} pts/hole` : ""}

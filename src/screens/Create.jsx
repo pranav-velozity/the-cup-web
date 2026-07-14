@@ -6,8 +6,8 @@ import { SWATCHES, EMOJI } from "../theme.js";
 import { SCORING, FORMATS, SCORING_ORDER, FORMAT_ORDER, comboInfo, summarize, countLabel, countWord, defaultPph } from "../lib/formats.js";
 
 const DEFAULT_DAYS = [
-  { scoring: "match", format: "singles", count: 18, pph: 1, playAll: true },
-  { scoring: "match", format: "scramble", count: 9, pph: 2, playAll: true },
+  { scoring: "match", format: "singles", count: "", pph: 1, playAll: true },
+  { scoring: "match", format: "scramble", count: "", pph: 2, playAll: true },
 ];
 
 export default function Create() {
@@ -46,7 +46,7 @@ export default function Create() {
   const setDay = (i, patch) => setDays((ds) => ds.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const setDayCount = (n) => setDays((ds) => {
     const next = ds.slice(0, n);
-    while (next.length < n) next.push({ scoring: "match", format: "singles", count: 9, pph: 1, playAll: true });
+    while (next.length < n) next.push({ scoring: "match", format: "singles", count: "", pph: 1, playAll: true });
     return next;
   });
 
@@ -282,7 +282,7 @@ export default function Create() {
                     <svg className="daytile-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={SCORING[d.scoring].icon} /></svg>
                   </div>
                   <div className="daytile-fmt">{summarize(d)}</div>
-                  <div className="daytile-cnt"><span>{d.count} {countWord(d)}</span><span className="daytile-edit">Edit ›</span></div>
+                  <div className="daytile-cnt"><span className={+d.count >= 1 ? "" : "daytile-req"}>{+d.count >= 1 ? `${d.count} ${countWord(d)}` : `Set ${countWord(d)}`}</span><span className="daytile-edit">Edit ›</span></div>
                 </button>
               ))}
             </div>
@@ -293,7 +293,7 @@ export default function Create() {
           {page > 1 && <button className="btn ghost" style={{ marginTop: 0, flex: 1 }} onClick={() => setPage(page - 1)}>Back</button>}
           {page < 3
             ? <button className="btn grn" style={{ marginTop: 0, flex: 2 }} onClick={() => setPage(page + 1)}>Next ›</button>
-            : <button className="btn grn" style={{ marginTop: 0, flex: 2 }} onClick={create} disabled={busy}>{busy ? "Creating…" : "Create tournament"}</button>}
+            : <button className="btn grn" style={{ marginTop: 0, flex: 2 }} onClick={create} disabled={busy || days.some((d) => !(+d.count >= 1))} title={days.some((d) => !(+d.count >= 1)) ? "Set the number of matches for each day first" : undefined}>{busy ? "Creating…" : days.some((d) => !(+d.count >= 1)) ? "Set matches for each day" : "Create tournament"}</button>}
         </div>
       </div>
 
@@ -338,10 +338,10 @@ export default function Create() {
                 })}
               </div>
 
-              <div className="lab" style={{ marginTop: 14 }}>{countLabel(d)}</div>
-              <input className="inp" type="number" inputMode="numeric" value={d.count}
+              <div className="lab" style={{ marginTop: 14 }}>{countLabel(d)} {!(+d.count >= 1) && <span className="daytile-req">· required</span>}</div>
+              <input className="inp" type="number" inputMode="numeric" placeholder={`How many ${countWord(d)}?`} value={d.count}
                 onChange={(e) => setDay(sheetDay, { count: e.target.value === "" ? "" : Math.min(30, Math.max(0, +e.target.value || 0)) })}
-                onBlur={(e) => setDay(sheetDay, { count: Math.min(30, Math.max(1, +e.target.value || 1)) })} />
+                onBlur={(e) => setDay(sheetDay, { count: e.target.value === "" ? "" : Math.min(30, Math.max(1, +e.target.value || 1)) })} />
 
               <div className={`optwrap${SCORING[d.scoring].opts.length ? " show" : ""}`}>
                 {SCORING[d.scoring].opts.includes("pph") && (
