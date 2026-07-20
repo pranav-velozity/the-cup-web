@@ -3,7 +3,7 @@ import { useApi, useScoreApi } from "../api.js";
 import { Bar, Avatar, Spinner, Ticker } from "../components.jsx";
 import { enqueue, flush, pendingCount } from "../lib/outbox.js";
 import { playTap } from "../lib/sound.js";
-import CameraAdd from "../components/CameraAdd.jsx";
+import PhotoTiles from "../components/CameraAdd.jsx";
 
 const NUMS = [2, 3, 4, 5, 6, 7, 8];
 
@@ -118,11 +118,8 @@ export default function StrokeEntry({ code, matchId, back }) {
       <Bar title="Board" onBack={back} />
       <div className="pad">
         <Ticker items={board.ticker} colorA={A.color} colorB={B.color} style={{ marginTop: 0, marginBottom: 12 }} />
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div className="muted" style={{ fontSize: 12, fontWeight: 600, flex: 1, minWidth: 0 }}>
-            Day {sd.dayIndex + 1} · Stroke play · {sd.format === "singles" ? "Singles" : "Scramble"}
-          </div>
-          <CameraAdd code={code} visible={!!(board.canScoreAll || board.yourMatchIds?.length)} />
+        <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
+          Day {sd.dayIndex + 1} · Stroke play · {sd.format === "singles" ? "Singles" : "Scramble"}
         </div>
 
         {!online && <div className="offline" style={{ marginTop: 10 }}>📡 Offline — saved on your phone, will sync. {pending} waiting.</div>}
@@ -187,6 +184,8 @@ export default function StrokeEntry({ code, matchId, back }) {
           {editable ? "Pick the hole, then tap the score — it jumps to the next hole. Tap the same number to clear." :
             "You can follow live, but only this pair (or the organizer) enters its score."}
         </div>
+
+        <PhotoTiles code={code} canAdd={!!(board.canScoreAll || board.yourMatchIds?.length)} />
 
         {/* team scoreboard for this day */}
         <div style={{ borderTop: "1px solid var(--line)", marginTop: 16, paddingTop: 14, textAlign: "center" }}>

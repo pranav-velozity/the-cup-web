@@ -7,7 +7,7 @@ import { enqueue, flush, pendingCount } from "../lib/outbox.js";
 import { playTap, playConfirm } from "../lib/sound.js";
 import { T } from "../theme.js";
 import StrokeEntry from "./StrokeEntry.jsx";
-import CameraAdd from "../components/CameraAdd.jsx";
+import PhotoTiles from "../components/CameraAdd.jsx";
 
 export default function Entry() {
   const api = useApi();
@@ -107,12 +107,9 @@ export default function Entry() {
       <Bar title="Board" onBack={back} />
       <div className="pad">
         <Ticker items={board.ticker} colorA={board.teamA.color} colorB={board.teamB.color} style={{ marginTop: 0, marginBottom: 12 }} />
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div className="muted" style={{ fontSize: 12, fontWeight: 600, flex: 1, minWidth: 0 }}>
+        <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
           Day {m.dayIndex + 1} · Match play · {m.format === "scramble" ? "Scramble" : "Singles"} · Match {m.ordinal || ""}
           {m.pph > 1 ? ` · ${m.pph} pts/hole` : ""}
-          </div>
-          <CameraAdd code={code} visible={!!(board.canScoreAll || board.yourMatchIds?.length)} />
         </div>
 
         {!online && <div className="offline" style={{ marginTop: 10 }}>📡 Offline — scores are saved on your phone and will sync when you're back. {pending} waiting.</div>}
@@ -152,6 +149,8 @@ export default function Entry() {
             ? "Tap a winner — it auto-jumps to the next hole. Tap the same one again to clear."
             : "You can follow this match live, but only players in it (or the organizer) can enter scores."}
         </div>
+
+        <PhotoTiles code={code} canAdd={!!(board.canScoreAll || board.yourMatchIds?.length)} />
 
         <div style={{ borderTop: "1px solid var(--line)", marginTop: 16, paddingTop: 14, textAlign: "center" }}>
           <div className="lab">Team total</div>

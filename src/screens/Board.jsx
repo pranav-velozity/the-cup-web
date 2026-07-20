@@ -6,6 +6,7 @@ import { useLiveBoard } from "../lib/useSocket.js";
 import { usePullToRefresh, pullIndicatorStyle } from "../lib/usePullToRefresh.js";
 import { Bar, Avatar, Spinner, Ticker } from "../components.jsx";
 import { saveRecent } from "../lib/recent.js";
+import GalleryPanel from "../components/GalleryPanel.jsx";
 
 // Small inline icon set for day headers + the view toggle.
 const ICONS = {
@@ -30,6 +31,8 @@ export default function Board() {
   const [drag, setDrag] = useState(0);            // live horizontal swipe offset
   const [photos, setPhotos] = useState([]);
   const [pi, setPi] = useState(0);
+  const [drawer, setDrawer] = useState(false);
+  const [peek, setPeek] = useState(false);
   const touch = useRef(null);
   const [flash, setFlash] = useState({});
   const prevScores = useRef({});
@@ -77,12 +80,24 @@ export default function Board() {
   useEffect(() => { load(); }, [load]);
   useLiveBoard(code, { onBoard: applyBoard });
 
-  // Photo card: gently crossfade through the latest shots.
+  // Photo band: gently crossfade through the latest shots.
   useEffect(() => {
     if (photos.length < 2) return;
     const t = setInterval(() => setPi((i) => (i + 1) % photos.length), 4200);
     return () => clearInterval(t);
   }, [photos.length]);
+
+  // First time this board has photos: peek the drawer out once so people
+  // learn it exists, then never nag again.
+  useEffect(() => {
+    if (!photos.length) return;
+    const k = `toto-gpeek-${code}`;
+    if (localStorage.getItem(k)) return;
+    localStorage.setItem(k, "1");
+    setPeek(true);
+    const t = setTimeout(() => setPeek(false), 1500);
+    return () => clearTimeout(t);
+  }, [photos.length, code]);
   const ptr = usePullToRefresh(load);
 
   if (!board) return (<div className="screen"><Bar title="Tournament" onBack={back} /><Spinner /></div>);
@@ -316,12 +331,18 @@ export default function Board() {
 
   // Horizontal swipe across the detail = change day (touch-action:pan-y keeps
   // vertical scroll free, so no preventDefault needed).
-  const onTouchStart = (e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY, dx: 0, axis: null }; };
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    // The rightmost sliver belongs to the gallery drawer's edge-swipe, not day switching.
+    const edge = t.clientX > window.innerWidth - 28;
+    touch.current = { x: t.clientX, y: t.clientY, dx: 0, axis: null, edge };
+  };
   const onTouchMove = (e) => {
     if (!touch.current) return;
     const t = e.touches[0];
     const dx = t.clientX - touch.current.x, dy = t.clientY - touch.current.y;
     if (!touch.current.axis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) touch.current.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    if (touch.current.edge) { touch.current.dx = dx; return; }
     if (touch.current.axis === "x") {
       touch.current.dx = dx;
       const end = (activeIdx === 0 && dx > 0) || (activeIdx === dayList.length - 1 && dx < 0);
@@ -329,7 +350,9 @@ export default function Board() {
     }
   };
   const onTouchEnd = () => {
-    if (touch.current?.axis === "x") {
+    if (touch.current?.edge) {
+      if (touch.current.dx < -30) setDrawer(true);
+    } else if (touch.current?.axis === "x") {
       if (touch.current.dx < -55) goDay(1);
       else if (touch.current.dx > 55) goDay(-1);
     }
@@ -361,19 +384,19 @@ export default function Board() {
           )}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 6, marginTop: 12 }}>
-          <div className="crestwrap"><Avatar team={teamA} size={44} />
-            <div style={{ fontWeight: 700, fontSize: 13 }}>{A.name}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 6, marginTop: 9 }}>
+          <div className="crestwrap"><Avatar team={teamA} size={38} />
+            <div style={{ fontWeight: 700, fontSize: 12 }}>{A.name}</div>
             <div className="bigpts" style={{ color: A.color }}>{A.points}</div></div>
           <div style={{ textAlign: "center", minWidth: 96 }}>
             {A.points === B.points
               ? <><div style={{ fontWeight: 800, fontSize: 22, lineHeight: 1 }}>—</div><div className="muted" style={{ fontSize: 11, marginTop: 4 }}>All square</div></>
-              : <><div style={{ fontWeight: 900, fontSize: 30, lineHeight: 1, color: A.points > B.points ? A.color : B.color }}>+{Math.abs(A.points - B.points)}</div>
+              : <><div style={{ fontWeight: 900, fontSize: 26, lineHeight: 1, color: A.points > B.points ? A.color : B.color }}>+{Math.abs(A.points - B.points)}</div>
                   <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{(A.points > B.points ? A.name : B.name)} lead</div></>}
             <div style={{ fontSize: 9.5, color: "var(--mut)", fontWeight: 700, letterSpacing: ".08em", marginTop: 3 }}>CUP · {board.holesPlayed} HOLES IN</div>
           </div>
-          <div className="crestwrap"><Avatar team={teamB} size={44} />
-            <div style={{ fontWeight: 700, fontSize: 13 }}>{B.name}</div>
+          <div className="crestwrap"><Avatar team={teamB} size={38} />
+            <div style={{ fontWeight: 700, fontSize: 12 }}>{B.name}</div>
             <div className="bigpts" style={{ color: B.color }}>{B.points}</div></div>
         </div>
         <div className="tug">
@@ -383,6 +406,22 @@ export default function Board() {
 
         {/* live feed — one line, flows like a broadcast ticker */}
         <Ticker items={board.ticker} colorA={A.color} colorB={B.color} />
+
+        {/* faces of the round — tap opens the gallery drawer */}
+        {photos.length > 0 ? (
+          <button className="photoband" onClick={() => setDrawer(true)}>
+            {photos.map((p, i) => (
+              <img key={p.id} src={p.thumb_url || p.url} alt="" className={i === pi ? "on" : ""} />
+            ))}
+            <span className="photocard-tag">📸 {photos.length >= 6 ? "6+" : photos.length} · Gallery ›</span>
+          </button>
+        ) : (
+          <button className="galrow" onClick={() => setDrawer(true)}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>
+            <span>Gallery</span>
+            <span style={{ marginLeft: "auto", opacity: .5 }}>›</span>
+          </button>
+        )}
 
         {/* day switcher — equal pills, swipe the strip for 3+ days */}
         {dayList.length > 0 && (
@@ -411,10 +450,6 @@ export default function Board() {
         {activeD && (
           <>
             <div style={{ display: "flex", alignItems: "center", marginTop: 12, marginBottom: 4 }}>
-              <button className="galbtn" onClick={() => go("gallery", { code })} title="Gallery">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>
-                <span>Gallery</span>
-              </button>
               <div className="viewtog" style={{ marginLeft: "auto" }}>
                 <button className={view === "list" ? "on" : ""} onClick={() => setView("list")}><Ico d={ICONS.list} size={15} sw={2.2} /></button>
                 <button className={view === "tile" ? "on" : ""} onClick={() => setView("tile")}><Ico d={ICONS.tile} size={15} sw={2.2} /></button>
@@ -428,18 +463,25 @@ export default function Board() {
             </div>
           </>
         )}
+      </div>
 
-        {/* from the course — latest photos, crossfading; tap for the gallery */}
-        {photos.length > 0 && (
-          <button className="photocard" onClick={() => go("gallery", { code })}>
-            {photos.map((p, i) => (
-              <img key={p.id} src={p.thumb_url || p.url} alt="" className={i === pi ? "on" : ""} />
-            ))}
-            <span className="photocard-tag">
-              📸 {photos.length >= 6 ? "6+" : photos.length} from the course · Gallery ›
-            </span>
-          </button>
-        )}
+      {/* gallery drawer: slides in from the right over the board */}
+      <button className={`gtab${peek ? " peek" : ""}`} onClick={() => setDrawer(true)} aria-label="Open gallery">
+        {photos[0]
+          ? <img src={photos[0].thumb_url || photos[0].url} alt="" />
+          : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>}
+        {photos.length > 0 && <span className="gtab-n">{photos.length >= 9 ? "9+" : photos.length}</span>}
+      </button>
+      {drawer && <div className="gdrawer-scrim" onClick={() => setDrawer(false)} />}
+      <div className={`gdrawer${drawer ? " open" : ""}`}
+        onTouchStart={(e) => { touch.current = null; e.stopPropagation(); }}>
+        <div className="gdrawer-head">
+          <b style={{ fontSize: 16 }}>Gallery</b>
+          <button className="pviewer-x" style={{ background: "#EEF1EC", color: "var(--ink)" }} onClick={() => setDrawer(false)}>✕</button>
+        </div>
+        <div className="gdrawer-body">
+          {drawer && <GalleryPanel code={code} onChanged={load} />}
+        </div>
       </div>
     </div>
   );
