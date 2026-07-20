@@ -400,9 +400,10 @@ export default function Board() {
         <Ticker items={board.ticker} colorA={A.color} colorB={B.color} />
 
 
-        {/* day switcher — equal pills, swipe the strip for 3+ days */}
+        {/* sticky strip: day pills + dots + gallery/view controls stay pinned
+            while the hero and ticker scroll away */}
         {dayList.length > 0 && (
-          <>
+          <div className="stickystrip">
             <div className="dayseg">
               {dayList.map((d) => {
                 const tone = d.scoring === "stroke"
@@ -420,18 +421,24 @@ export default function Board() {
             {dayList.length > 1 && (
               <div className="swipedots">{dayList.map((d, i) => <span key={d.dayIndex} className={`sdot${i === activeIdx ? " on" : ""}`} />)}</div>
             )}
-          </>
-        )}
-
-        {/* the play — one day, swipe left/right to move between days */}
-        {activeD && (
-          <>
-            <div style={{ display: "flex", alignItems: "center", marginTop: 12, marginBottom: 4 }}>
+            <div style={{ display: "flex", alignItems: "center", marginTop: 10 }}>
+              <button className={`galchip${peek ? " pulse" : ""}`} onClick={() => setDrawer(true)} aria-label="Open gallery">
+                {photos[0]
+                  ? <img src={photos[0].thumb_url || photos[0].url} alt="" />
+                  : <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>}
+                {photos.length > 0 && <span className="gtab-n">{photos.length >= 9 ? "9+" : photos.length}</span>}
+              </button>
               <div className="viewtog" style={{ marginLeft: "auto" }}>
                 <button className={view === "list" ? "on" : ""} onClick={() => setView("list")}><Ico d={ICONS.list} size={15} sw={2.2} /></button>
                 <button className={view === "tile" ? "on" : ""} onClick={() => setView("tile")}><Ico d={ICONS.tile} size={15} sw={2.2} /></button>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* the play — one day, swipe left/right to move between days */}
+        {activeD && (
+          <>
             <div style={{ overflow: "hidden" }}>
               <div style={{ touchAction: "pan-y", transform: `translateX(${drag}px)`, transition: drag ? "none" : "transform .26s ease" }}
                 onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
@@ -443,12 +450,6 @@ export default function Board() {
       </div>
 
       {/* gallery drawer: slides in from the right over the board */}
-      <button className={`gtab${peek ? " peek" : ""}`} onClick={() => setDrawer(true)} aria-label="Open gallery">
-        {photos[0]
-          ? <img src={photos[0].thumb_url || photos[0].url} alt="" />
-          : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>}
-        {photos.length > 0 && <span className="gtab-n">{photos.length >= 9 ? "9+" : photos.length}</span>}
-      </button>
       {drawer && <div className="gdrawer-scrim" onClick={() => setDrawer(false)} />}
       <div className={`gdrawer${drawer ? " open" : ""}`}
         onTouchStart={(e) => { touch.current = null; e.stopPropagation(); }}>
