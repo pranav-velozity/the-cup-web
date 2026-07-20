@@ -21,7 +21,9 @@ export function Bar({ title, onBack }) {
   return (
     <div className="bar">
       {onBack ? (
-        <button className="back" onClick={onBack}>‹ {title || "Back"}</button>
+        // Always "Back": the label used to name a destination ("Home") while
+        // the action popped the nav stack — which could land elsewhere.
+        <button className="back" onClick={onBack}>‹ Back</button>
       ) : (
         <span style={{ fontWeight: 700 }}>{title}</span>
       )}
