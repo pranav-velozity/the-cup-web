@@ -3,6 +3,7 @@ import { useApi, useScoreApi } from "../api.js";
 import { Bar, Avatar, Spinner, Ticker } from "../components.jsx";
 import { enqueue, flush, pendingCount } from "../lib/outbox.js";
 import { playTap } from "../lib/sound.js";
+import CameraAdd from "../components/CameraAdd.jsx";
 
 const NUMS = [2, 3, 4, 5, 6, 7, 8];
 
@@ -117,8 +118,11 @@ export default function StrokeEntry({ code, matchId, back }) {
       <Bar title="Board" onBack={back} />
       <div className="pad">
         <Ticker items={board.ticker} colorA={A.color} colorB={B.color} style={{ marginTop: 0, marginBottom: 12 }} />
-        <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
-          Day {sd.dayIndex + 1} · Stroke play · {sd.format === "singles" ? "Singles" : "Scramble"}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div className="muted" style={{ fontSize: 12, fontWeight: 600, flex: 1, minWidth: 0 }}>
+            Day {sd.dayIndex + 1} · Stroke play · {sd.format === "singles" ? "Singles" : "Scramble"}
+          </div>
+          <CameraAdd code={code} visible={!!(board.canScoreAll || board.yourMatchIds?.length)} />
         </div>
 
         {!online && <div className="offline" style={{ marginTop: 10 }}>📡 Offline — saved on your phone, will sync. {pending} waiting.</div>}

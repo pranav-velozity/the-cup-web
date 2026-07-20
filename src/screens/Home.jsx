@@ -61,6 +61,22 @@ export default function Home() {
   const recent = getRecent()[0] || null;
   const first = user?.firstName || "there";
 
+  // Gallery tile preview: latest thumbs from the most recent tournament,
+  // gently crossfading. Falls back to the stroke icon when there are none.
+  const [gpics, setGpics] = useState([]);
+  const [gi, setGi] = useState(0);
+  useEffect(() => {
+    if (!recent?.code) return;
+    api(`/api/score/${recent.code}/photos`)
+      .then((d) => setGpics((d?.photos || []).slice(0, 4)))
+      .catch(() => {});
+  }, [api, recent?.code]);
+  useEffect(() => {
+    if (gpics.length < 2) return;
+    const t = setInterval(() => setGi((i) => (i + 1) % gpics.length), 3500);
+    return () => clearInterval(t);
+  }, [gpics.length]);
+
   const watchGo = async () => {
     const c = watch.trim();
     if (c.length !== 5) return;
@@ -163,9 +179,17 @@ export default function Home() {
             </div>
             <div className="bt-txt"><b>Alerts</b><p>Match updates & news</p></div>
           </button>
-          <button className="bigtile gallery" onClick={() => go("gallery")}>
+          <button className="bigtile gallery" onClick={() => go("gallery", { code: recent?.code })}>
             <div className="ic">
-              <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>
+              {gpics.length > 0 ? (
+                <span className="minipics">
+                  {gpics.map((p, i) => (
+                    <img key={p.id} src={p.thumb_url || p.url} alt="" className={i === gi ? "on" : ""} />
+                  ))}
+                </span>
+              ) : (
+                <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>
+              )}
             </div>
             <div className="bt-txt"><b>Gallery</b><p>Photos from the round</p></div>
           </button>
@@ -215,7 +239,7 @@ export default function Home() {
             Designed by Pranav
             <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, #D9C38A, transparent)" }} />
           </div>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}>TOTO · v2.4</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}>TOTO · v2.6</div>
         </div>
       </div>
     </div>

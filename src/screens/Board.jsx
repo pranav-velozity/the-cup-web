@@ -28,6 +28,8 @@ export default function Board() {
   const [openPairs, setOpenPairs] = useState({}); // dayIndex -> show idle pairs
   const [activeDay, setActiveDay] = useState(null);
   const [drag, setDrag] = useState(0);            // live horizontal swipe offset
+  const [photos, setPhotos] = useState([]);
+  const [pi, setPi] = useState(0);
   const touch = useRef(null);
   const [flash, setFlash] = useState({});
   const prevScores = useRef({});
@@ -66,11 +68,21 @@ export default function Board() {
   }, [code]);
 
   const load = useCallback(() => {
+    api(`/api/score/${code}/photos`)
+      .then((d) => setPhotos((d?.photos || []).slice(0, 6)))
+      .catch(() => {});
     return api(`/api/score/${code}/board`).then(applyBoard).catch(() => {});
   }, [api, code, applyBoard]);
 
   useEffect(() => { load(); }, [load]);
   useLiveBoard(code, { onBoard: applyBoard });
+
+  // Photo card: gently crossfade through the latest shots.
+  useEffect(() => {
+    if (photos.length < 2) return;
+    const t = setInterval(() => setPi((i) => (i + 1) % photos.length), 4200);
+    return () => clearInterval(t);
+  }, [photos.length]);
   const ptr = usePullToRefresh(load);
 
   if (!board) return (<div className="screen"><Bar title="Tournament" onBack={back} /><Spinner /></div>);
@@ -399,6 +411,10 @@ export default function Board() {
         {activeD && (
           <>
             <div style={{ display: "flex", alignItems: "center", marginTop: 12, marginBottom: 4 }}>
+              <button className="galbtn" onClick={() => go("gallery", { code })} title="Gallery">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>
+                <span>Gallery</span>
+              </button>
               <div className="viewtog" style={{ marginLeft: "auto" }}>
                 <button className={view === "list" ? "on" : ""} onClick={() => setView("list")}><Ico d={ICONS.list} size={15} sw={2.2} /></button>
                 <button className={view === "tile" ? "on" : ""} onClick={() => setView("tile")}><Ico d={ICONS.tile} size={15} sw={2.2} /></button>
@@ -411,6 +427,18 @@ export default function Board() {
               </div>
             </div>
           </>
+        )}
+
+        {/* from the course — latest photos, crossfading; tap for the gallery */}
+        {photos.length > 0 && (
+          <button className="photocard" onClick={() => go("gallery", { code })}>
+            {photos.map((p, i) => (
+              <img key={p.id} src={p.thumb_url || p.url} alt="" className={i === pi ? "on" : ""} />
+            ))}
+            <span className="photocard-tag">
+              📸 {photos.length >= 6 ? "6+" : photos.length} from the course · Gallery ›
+            </span>
+          </button>
         )}
       </div>
     </div>
