@@ -30,6 +30,7 @@ export default function Board() {
   const [activeDay, setActiveDay] = useState(null);
   const [drag, setDrag] = useState(0);            // live horizontal swipe offset
   const [photos, setPhotos] = useState([]);
+  const [pi, setPi] = useState(0);
   const [drawer, setDrawer] = useState(false);
   const [peek, setPeek] = useState(false);
   const touch = useRef(null);
@@ -78,6 +79,13 @@ export default function Board() {
 
   useEffect(() => { load(); }, [load]);
   useLiveBoard(code, { onBoard: applyBoard });
+
+  // Gallery chip: cycle through the latest photos every few seconds.
+  useEffect(() => {
+    if (photos.length < 2) return;
+    const t = setInterval(() => setPi((i) => (i + 1) % photos.length), 3000);
+    return () => clearInterval(t);
+  }, [photos.length]);
 
   // First time this board has photos: peek the drawer out once so people
   // learn it exists, then never nag again.
@@ -423,8 +431,10 @@ export default function Board() {
             )}
             <div style={{ display: "flex", alignItems: "center", marginTop: 10 }}>
               <button className={`galchip${peek ? " pulse" : ""}`} onClick={() => setDrawer(true)} aria-label="Open gallery">
-                {photos[0]
-                  ? <img src={photos[0].thumb_url || photos[0].url} alt="" />
+                {photos.length > 0
+                  ? photos.map((p, i) => (
+                      <img key={p.id} src={p.thumb_url || p.url} alt="" className={i === (pi % photos.length) ? "on" : ""} />
+                    ))
                   : <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>}
                 {photos.length > 0 && <span className="gtab-n">{photos.length >= 9 ? "9+" : photos.length}</span>}
               </button>

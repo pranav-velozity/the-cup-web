@@ -547,6 +547,8 @@ body {
   display: flex; align-items: center; justify-content: center; color: var(--mut);
   box-shadow: 0 1px 4px rgba(27,42,34,.08); }
 .galchip:active { transform: scale(.94); }
-.galchip img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; display: block; }
+.galchip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 14px;
+  opacity: 0; transition: opacity .8s ease; }
+.galchip img.on { opacity: 1; }
 .galchip.pulse { animation: chippulse 1.3s ease 2; }
 @keyframes chippulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
