@@ -30,7 +30,6 @@ export default function Board() {
   const [activeDay, setActiveDay] = useState(null);
   const [drag, setDrag] = useState(0);            // live horizontal swipe offset
   const [photos, setPhotos] = useState([]);
-  const [pi, setPi] = useState(0);
   const [drawer, setDrawer] = useState(false);
   const [peek, setPeek] = useState(false);
   const touch = useRef(null);
@@ -79,13 +78,6 @@ export default function Board() {
 
   useEffect(() => { load(); }, [load]);
   useLiveBoard(code, { onBoard: applyBoard });
-
-  // Photo band: gently crossfade through the latest shots.
-  useEffect(() => {
-    if (photos.length < 2) return;
-    const t = setInterval(() => setPi((i) => (i + 1) % photos.length), 4200);
-    return () => clearInterval(t);
-  }, [photos.length]);
 
   // First time this board has photos: peek the drawer out once so people
   // learn it exists, then never nag again.
@@ -407,21 +399,6 @@ export default function Board() {
         {/* live feed — one line, flows like a broadcast ticker */}
         <Ticker items={board.ticker} colorA={A.color} colorB={B.color} />
 
-        {/* faces of the round — tap opens the gallery drawer */}
-        {photos.length > 0 ? (
-          <button className="photoband" onClick={() => setDrawer(true)}>
-            {photos.map((p, i) => (
-              <img key={p.id} src={p.thumb_url || p.url} alt="" className={i === pi ? "on" : ""} />
-            ))}
-            <span className="photocard-tag">📸 {photos.length >= 6 ? "6+" : photos.length} · Gallery ›</span>
-          </button>
-        ) : (
-          <button className="galrow" onClick={() => setDrawer(true)}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>
-            <span>Gallery</span>
-            <span style={{ marginLeft: "auto", opacity: .5 }}>›</span>
-          </button>
-        )}
 
         {/* day switcher — equal pills, swipe the strip for 3+ days */}
         {dayList.length > 0 && (
