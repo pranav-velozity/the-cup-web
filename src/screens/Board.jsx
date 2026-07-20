@@ -425,7 +425,7 @@ export default function Board() {
               <button className={`galchip${peek ? " pulse" : ""}`} onClick={() => setDrawer(true)} aria-label="Open gallery">
                 {photos[0]
                   ? <img src={photos[0].thumb_url || photos[0].url} alt="" />
-                  : <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>}
+                  : <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></svg>}
                 {photos.length > 0 && <span className="gtab-n">{photos.length >= 9 ? "9+" : photos.length}</span>}
               </button>
               <div className="viewtog" style={{ marginLeft: "auto" }}>

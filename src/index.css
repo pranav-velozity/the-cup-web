@@ -542,11 +542,11 @@ body {
 .stickystrip { position: sticky; top: 0; z-index: 15; background: var(--cream, #F3F6F0);
   margin-inline: -18px; padding-inline: 18px; padding-bottom: 8px; }
 .stickystrip .dayseg { margin-top: 10px; }
-.galchip { position: relative; width: 40px; height: 40px; flex: 0 0 auto; padding: 0; cursor: pointer;
-  border: 1px solid var(--line); background: #fff; border-radius: 12px;
+.galchip { position: relative; width: 60px; height: 60px; flex: 0 0 auto; padding: 0; cursor: pointer;
+  border: 1px solid var(--line); background: #fff; border-radius: 15px;
   display: flex; align-items: center; justify-content: center; color: var(--mut);
   box-shadow: 0 1px 4px rgba(27,42,34,.08); }
 .galchip:active { transform: scale(.94); }
-.galchip img { width: 100%; height: 100%; object-fit: cover; border-radius: 11px; display: block; }
+.galchip img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; display: block; }
 .galchip.pulse { animation: chippulse 1.3s ease 2; }
 @keyframes chippulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
