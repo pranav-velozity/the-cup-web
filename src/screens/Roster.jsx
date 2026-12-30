@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { useApi } from "../api.js";
+import { useApi, useCourseApi } from "../api.js";
 import { useNav } from "../store.jsx";
 import { Bar, Spinner } from "../components.jsx";
 
@@ -17,6 +17,7 @@ function parseLines(text) {
 
 export default function Roster() {
   const api = useApi();
+  const courses = useCourseApi();
   const { code, back } = useNav();
   const [t, setT] = useState(null);
   const [tid, setTid] = useState(null);
@@ -24,6 +25,18 @@ export default function Roster() {
   const [team, setTeam] = useState("A");
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [hcp, setHcp] = useState({}); // local edits: { entryId: "12.4" }
+
+  const saveHcp = async (r) => {
+    const raw = (hcp[r.id] ?? "").trim();
+    const prev = r.handicap_index == null ? "" : String(r.handicap_index);
+    if (raw === prev) return;
+    try {
+      await courses.setHandicap(tid, r.id, raw === "" ? null : raw);
+      setMsg({ k: "ok", t: `Handicap saved for ${r.planned_name || r.phone}.` });
+      load();
+    } catch (e) { setMsg({ k: "err", t: e.message }); }
+  };
 
   const load = useCallback(async () => {
     const list = await api("/api/organizer/tournaments");
@@ -63,7 +76,7 @@ export default function Roster() {
       <Bar title="Hub" onBack={back} />
       <div className="pad">
         <div className="h1">Roster</div>
-        <p className="sub">Add players first (name + phone, one per line), then share the invite so they can join.</p>
+        <p className="sub">Add players (name + phone, one per line), set handicaps if you\u2019re playing net, then share the invite.</p>
 
         {msg && <div className={`ban ${msg.k}`}>{msg.t}</div>}
 
@@ -80,7 +93,12 @@ export default function Roster() {
           ? <p className="muted" style={{ fontSize: 13 }}>No players yet.</p>
           : t.roster.map((r) => (
             <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderBottom: "1px solid var(--line)" }}>
-              <span style={{ flex: 1, fontWeight: 600 }}>{r.planned_name || r.phone}</span>
+              <span style={{ flex: 1, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.planned_name || r.phone}</span>
+              <input className="inp" style={{ width: 64, padding: "7px 8px", fontSize: 13, textAlign: "center", flex: "0 0 auto" }}
+                placeholder="HCP" inputMode="decimal"
+                value={hcp[r.id] ?? (r.handicap_index == null ? "" : String(r.handicap_index))}
+                onChange={(e) => setHcp((h) => ({ ...h, [r.id]: e.target.value }))}
+                onBlur={() => saveHcp(r)} />
               <span style={{ fontSize: 11, fontWeight: 800, color: r.team === "A" ? t.team_a_color : t.team_b_color }}>
                 {r.team === "A" ? t.team_a_name : t.team_b_name}
               </span>
