@@ -1,5 +1,5 @@
 /* ============================================================
-   TOTO — global styles (ported from the approved prototype)
+   cAdd-I — global styles (full reskin to the v15 constitution lands in Drop 0b)
    ============================================================ */
 @import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700&display=swap");
 
@@ -552,3 +552,28 @@ body {
 .galchip img.on { opacity: 1; }
 .galchip.pulse { animation: chippulse 1.3s ease 2; }
 @keyframes chippulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+
+
+/* ---- brand: the serifed I in cAdd-I ---- */
+.capI { position: relative; display: inline-block; padding: 0 .14em; }
+.capI::before, .capI::after { content: ""; position: absolute; left: 0; right: 0; height: .085em; background: currentColor; border-radius: 1px; }
+.capI::before { top: .1em; } .capI::after { bottom: .02em; }
+
+/* ---- splash v4: ink ground, orb rises, gold bloom, wordmark, READY ---- */
+.splash4 { position: absolute; inset: 0; z-index: 90; background: #161310; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; transition: opacity .5s ease; }
+.splash4.out { opacity: 0; pointer-events: none; }
+.sp4-bloom { position: absolute; inset: 0; background: radial-gradient(60% 46% at 50% 44%, rgba(245,189,37,.26), transparent 70%); opacity: 0; animation: sp4bloom 1.4s ease .75s forwards; }
+@keyframes sp4bloom { to { opacity: 1; } }
+.sp4-orb { width: 84px; height: 84px; border-radius: 50%; position: relative;
+  background: linear-gradient(135deg, rgba(255,255,255,.75), rgba(255,255,255,0) 45%), radial-gradient(circle at 36% 30%, rgba(255,230,160,.95), rgba(240,180,28,.85) 62%, rgba(143,107,0,.9));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -10px 18px rgba(120,86,6,.35), 0 18px 44px rgba(0,0,0,.5), 0 0 60px rgba(245,189,37,.35);
+  opacity: 0; transform: translateY(46px) scale(.9); animation: sp4rise .9s cubic-bezier(.3,.9,.3,1) .25s forwards, sp4breath 3.2s ease-in-out 1.2s infinite; }
+@keyframes sp4rise { to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes sp4breath { 0%,100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -10px 18px rgba(120,86,6,.35), 0 18px 44px rgba(0,0,0,.5), 0 0 48px rgba(245,189,37,.3); } 50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -10px 18px rgba(120,86,6,.35), 0 18px 44px rgba(0,0,0,.5), 0 0 74px rgba(245,189,37,.5); } }
+.sp4-word { margin-top: 26px; font-weight: 800; letter-spacing: -.02em; font-size: 46px; color: #FFFDF6; opacity: 0; transform: translateY(14px); animation: sp4in .6s cubic-bezier(.3,.9,.3,1) 1.05s forwards; }
+.sp4-word .capI { color: #F5BD25; }
+.sp4-ready { margin-top: 14px; display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .22em; color: #9BE8C3; opacity: 0; animation: sp4in .5s ease 1.7s forwards; }
+.sp4-dot { width: 7px; height: 7px; border-radius: 50%; background: #2EAE72; animation: sp4beat 1.6s ease-out 1.7s infinite; }
+@keyframes sp4in { to { opacity: 1; transform: none; } }
+@keyframes sp4beat { 0% { box-shadow: 0 0 0 0 rgba(46,174,114,.55); } 70% { box-shadow: 0 0 0 9px rgba(46,174,114,0); } 100% { box-shadow: 0 0 0 0 rgba(46,174,114,0); } }
+@media (prefers-reduced-motion: reduce) { .sp4-orb, .sp4-word, .sp4-ready, .sp4-bloom { animation-duration: .01s !important; animation-delay: 0s !important; opacity: 1; transform: none; } .sp4-dot { animation: none; } }

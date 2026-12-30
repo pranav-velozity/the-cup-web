@@ -52,7 +52,7 @@ export default function InstallPrompt() {
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <img src="/icons/icon-192.png" alt="" width="34" height="34" style={{ borderRadius: 9 }} />
         <div style={{ flex: 1 }}>
-          <b style={{ fontSize: 13.5 }}>Add TOTO to your home screen</b>
+          <b style={{ fontSize: 13.5 }}>Add cAdd-I to your home screen</b>
           <div style={{ fontSize: 12, color: "#7a5b18", marginTop: 1 }}>
             {ios ? "Tap the Share icon, then \u201CAdd to Home Screen.\u201D" : "Launch it like an app, full-screen."}
           </div>
@@ -88,7 +88,7 @@ export function InstallButton() {
     <>
       <button className="linkbtn" style={{ display: "flex", alignItems: "center", gap: 7, margin: "16px auto 0" }} onClick={onClick}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
-        Add TOTO to your home screen
+        Add cAdd-I to your home screen
       </button>
       {howto && (
         <>
@@ -96,12 +96,12 @@ export function InstallButton() {
           <div className="caddi-sheet open" style={{ zIndex: 21 }}>
             <div className="caddi-grip" onClick={() => setHowto(false)} />
             <div style={{ padding: "6px 20px 26px" }}>
-              <b style={{ fontSize: 16 }}>Add TOTO to your home screen</b>
+              <b style={{ fontSize: 16 }}>Add cAdd-I to your home screen</b>
               {isIOS() ? (
                 <ol style={{ margin: "12px 0 0", paddingLeft: 20, fontSize: 13.5, lineHeight: 1.9 }}>
                   <li>Tap the <b>Share</b> button <span style={{ opacity: .7 }}>(square with an up arrow)</span> in Safari's toolbar</li>
                   <li>Scroll and tap <b>Add to Home Screen</b></li>
-                  <li>Tap <b>Add</b> — TOTO opens full-screen like an app</li>
+                  <li>Tap <b>Add</b> — cAdd-I opens full-screen like an app</li>
                 </ol>
               ) : (
                 <ol style={{ margin: "12px 0 0", paddingLeft: 20, fontSize: 13.5, lineHeight: 1.9 }}>

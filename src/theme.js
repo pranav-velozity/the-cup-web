@@ -1,4 +1,4 @@
-// TOTO brand tokens (from the approved prototype + splash spec).
+// cAdd-I brand tokens. (Full reskin to the v15 constitution lands in Drop 0b.)
 export const T = {
   bg: "#F3F6F0",
   ink: "#1B2A22",

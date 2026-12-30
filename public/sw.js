@@ -1,6 +1,6 @@
-// TOTO service worker — enables installability now, and carries the push
+// cAdd-I service worker — enables installability now, and carries the push
 // handlers so notifications light up the moment the backend starts sending.
-const CACHE = "toto-shell-v2_6";
+const CACHE = "caddi-shell-v3_0";
 const SHELL = ["/", "/index.html", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -32,7 +32,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch { data = { body: e.data && e.data.text() }; }
-  const title = data.title || "TOTO";
+  const title = data.title || "cAdd-I";
   const options = {
     body: data.body || "",
     icon: "/icons/icon-192.png",

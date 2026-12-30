@@ -12,7 +12,7 @@ if (!pk) {
   throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY");
 }
 
-// Clerk components themed to the TOTO light identity (green primary,
+// Clerk components themed to the cAdd-I light identity (green primary,
 // cream surfaces, Outfit). Used for the phone-OTP sign-in.
 const appearance = {
   variables: {
