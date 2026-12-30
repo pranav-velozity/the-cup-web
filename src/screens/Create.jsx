@@ -235,7 +235,7 @@ export default function Create() {
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 9 }}>
                       {SWATCHES.map((s) => (
                         <button key={s} onClick={() => set({ ...tm, color: s })}
-                          style={{ width: 38, height: 38, borderRadius: 10, border: "none", background: s, cursor: "pointer", outline: tm.color === s ? "3px solid #1B2A22" : "none", outlineOffset: 2 }} />
+                          style={{ width: 38, height: 38, borderRadius: 10, border: "none", background: s, cursor: "pointer", outline: tm.color === s ? "3px solid #221D13" : "none", outlineOffset: 2 }} />
                       ))}
                     </div>
                   </>
@@ -254,7 +254,7 @@ export default function Create() {
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 9 }}>
                       {SWATCHES.map((s) => (
                         <button key={s} onClick={() => set({ ...tm, color: s })}
-                          style={{ width: 32, height: 32, borderRadius: 9, border: "none", background: s, cursor: "pointer", outline: tm.color === s ? "3px solid #1B2A22" : "none", outlineOffset: 2 }} />
+                          style={{ width: 32, height: 32, borderRadius: 9, border: "none", background: s, cursor: "pointer", outline: tm.color === s ? "3px solid #221D13" : "none", outlineOffset: 2 }} />
                       ))}
                     </div>
                   </>

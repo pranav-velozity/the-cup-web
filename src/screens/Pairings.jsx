@@ -62,7 +62,7 @@ export default function Pairings() {
     const active = pick && pick.matchId === m.id && pick.side === side && pick.idx === idx;
     return (
       <button className="btn ghost" style={{ flex: 1, width: "auto", padding: 11, textAlign: "left", marginTop: 0,
-        borderColor: active ? "#4AAA78" : "var(--line)", color: filled ? "var(--ink)" : "var(--mut)", fontWeight: filled ? 600 : 500 }}
+        borderColor: active ? "#2E7D5B" : "var(--line)", color: filled ? "var(--ink)" : "var(--mut)", fontWeight: filled ? 600 : 500 }}
         onClick={() => setPick({ matchId: m.id, side, idx })}>{filled || label}</button>
     );
   };

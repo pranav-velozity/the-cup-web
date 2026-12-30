@@ -465,7 +465,7 @@ export default function Board() {
         onTouchStart={(e) => { touch.current = null; e.stopPropagation(); }}>
         <div className="gdrawer-head">
           <b style={{ fontSize: 16 }}>Gallery</b>
-          <button className="pviewer-x" style={{ background: "#EEF1EC", color: "var(--ink)" }} onClick={() => setDrawer(false)}>✕</button>
+          <button className="pviewer-x" style={{ background: "#F4F4F1", color: "var(--ink)" }} onClick={() => setDrawer(false)}>✕</button>
         </div>
         <div className="gdrawer-body">
           {drawer && <GalleryPanel code={code} onChanged={load} />}

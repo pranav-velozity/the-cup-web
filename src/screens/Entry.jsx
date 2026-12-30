@@ -115,7 +115,7 @@ export default function Entry() {
         {!online && <div className="offline" style={{ marginTop: 10 }}>📡 Offline — scores are saved on your phone and will sync when you're back. {pending} waiting.</div>}
         {online && pending > 0 && <div className="offline" style={{ marginTop: 10 }}>Syncing {pending}…</div>}
         {!editable && (
-          <div className="ban" style={{ marginTop: 10, background: "#EEF1EC", color: "#5a6b5f" }}>
+          <div className="ban" style={{ marginTop: 10, background: "#F4F4F1", color: "#6b6b64" }}>
             👀 View only — you're not playing in this match, so you can't change its score.
           </div>
         )}
@@ -141,7 +141,7 @@ export default function Entry() {
         <div style={{ textAlign: "center", fontWeight: 800, fontSize: 18, margin: "6px 0 10px" }}>Hole {sel + 1}</div>
         <div style={{ display: "flex", gap: 9, opacity: editable ? 1 : .4, pointerEvents: editable ? "auto" : "none" }}>
           <button className="bigbtn" style={{ background: A.color }} onClick={() => tap("A")} disabled={!editable}>{shortName(m.nameA)}</button>
-          <button className="bigbtn" style={{ background: "#C4CABD", color: "#1B2A22" }} onClick={() => tap("T")} disabled={!editable}>Tie</button>
+          <button className="bigbtn" style={{ background: "#C9C9C2", color: "#221D13" }} onClick={() => tap("T")} disabled={!editable}>Tie</button>
           <button className="bigbtn" style={{ background: B.color }} onClick={() => tap("B")} disabled={!editable}>{shortName(m.nameB)}</button>
         </div>
         <div className="help" style={{ textAlign: "center", marginTop: 10 }}>
@@ -175,7 +175,7 @@ export default function Entry() {
           <p className="muted" style={{ fontSize: 12.5, margin: "4px 0 12px" }}>Next Beta Version</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7, justifyContent: "center" }}>
             {["What club here?", "Read this putt", "How's my match swinging?"].map((q) => (
-              <span key={q} style={{ background: "#F3F6F0", border: "1px solid var(--line)", borderRadius: 16, padding: "7px 12px", fontSize: 12, color: "var(--mut)" }}>{q}</span>
+              <span key={q} style={{ background: "#F7F7F4", border: "1px solid var(--line)", borderRadius: 16, padding: "7px 12px", fontSize: 12, color: "var(--mut)" }}>{q}</span>
             ))}
           </div>
         </div>

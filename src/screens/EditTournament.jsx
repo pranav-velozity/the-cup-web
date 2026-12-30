@@ -91,7 +91,7 @@ export default function EditTournament() {
               {SWATCHES.map((s) => (
                 <button key={s} onClick={() => setCol(s)}
                   style={{ width: 30, height: 30, borderRadius: "50%", background: s, cursor: "pointer",
-                    border: col === s ? "3px solid #1B2A22" : "3px solid transparent" }} />
+                    border: col === s ? "3px solid #221D13" : "3px solid transparent" }} />
               ))}
             </div>
           </div>
