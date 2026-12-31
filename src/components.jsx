@@ -27,7 +27,7 @@ export function Bar({ title, onBack }) {
       ) : (
         <span style={{ fontWeight: 700 }}>{title}</span>
       )}
-      <img src="/icons/logo.png" alt="cAdd-I" className="barlogo" />
+      <img src="/icons/logo.png" alt="cAdd-i" className="barlogo" />
     </div>
   );
 }
@@ -80,12 +80,12 @@ export function Spinner() {
 // A brand-new headline briefly flashes the strip green.
 import { useEffect as _useEffect, useRef as _useRef, useState as _useState } from "react";
 
-// The brand wordmark: cAdd-I with the final I carrying top/bottom serif bars
-// (so it reads as a capital I, not an l). Use anywhere the name is rendered.
+// The brand wordmark: cAdd-i, where the dot of the i is the gold spark —
+// the same mark as the app icon. Use anywhere the name is rendered.
 export function Wordmark({ size = 18, color }) {
   return (
     <span style={{ fontWeight: 800, letterSpacing: "-.02em", fontSize: size, color, whiteSpace: "nowrap" }}>
-      cAdd-<span className="capI">I</span>
+      cAdd-<span className="brandi">ı<span className="tittle">✦</span></span>
     </span>
   );
 }

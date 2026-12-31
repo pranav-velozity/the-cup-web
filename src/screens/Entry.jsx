@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useApi, useScoreApi } from "../api.js";
 import { useNav } from "../store.jsx";
-import { Bar, Avatar, Spinner, Ticker } from "../components.jsx";
+import { Bar, Avatar, Spinner, Ticker, Wordmark } from "../components.jsx";
 import { mscore, matchDone } from "../lib/scoring.js";
 import { enqueue, flush, pendingCount } from "../lib/outbox.js";
 import { playTap, playConfirm } from "../lib/sound.js";
@@ -313,7 +313,7 @@ export default function Entry() {
           </div>
         </div>
 
-        <div className="caddi-handle" onClick={() => setCaddi(true)}>✨ cAdd-I ⌃</div>
+        <div className="caddi-handle" onClick={() => setCaddi(true)}>✨ <Wordmark size={13} color="#fff" /> ⌃</div>
       </div>
 
       {caddi && <div className="caddi-scrim" onClick={() => setCaddi(false)} />}
@@ -321,7 +321,7 @@ export default function Entry() {
         <div className="caddi-grip" onClick={() => setCaddi(false)} />
         <div style={{ textAlign: "center", padding: "4px 18px 26px" }}>
           <div style={{ fontSize: 30 }}>✨</div>
-          <div style={{ fontWeight: 800, fontSize: 18, marginTop: 4 }}>cAdd-I</div>
+          <div style={{ fontWeight: 800, fontSize: 18, marginTop: 4 }}><Wordmark size={18} /></div>
           <p className="muted" style={{ fontSize: 12.5, margin: "4px 0 12px" }}>Next Beta Version</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7, justifyContent: "center" }}>
             {["What club here?", "Read this putt", "How's my match swinging?"].map((q) => (

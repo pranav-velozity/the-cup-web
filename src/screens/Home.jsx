@@ -137,7 +137,7 @@ export default function Home() {
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M22 9l-6 6M16 9l6 6" /></svg>
             )}
           </button>
-          <img src="/icons/logo.png" alt="cAdd-I" className="barlogo" />
+          <img src="/icons/logo.png" alt="cAdd-i" className="barlogo" />
         </div>
       </div>
       <div className="pad">

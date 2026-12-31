@@ -1,4 +1,4 @@
-// cAdd-I brand tokens. (Full reskin to the v15 constitution lands in Drop 0b.)
+// cAdd-i brand tokens. (Full reskin to the v15 constitution lands in Drop 0b.)
 export const T = {
   bg: "#FFFFFF",
   ink: "#221D13",

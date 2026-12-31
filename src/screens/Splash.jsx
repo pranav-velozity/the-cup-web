@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "../components.jsx";
 
-// cAdd-I splash — the brand scene from the v15 mock: ink ground, the saffron
+// cAdd-i splash — the brand scene from the v15 mock: ink ground, the saffron
 // orb rises and breathes, a gold bloom opens behind it, the wordmark lands
 // (serifed I in gold), and a green heartbeat says READY. ~2.8s then fade.
 export default function Splash({ onDone }) {
