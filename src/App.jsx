@@ -43,7 +43,7 @@ function Shell() {
     adminview: <AdminView />, gallery: <Gallery />, edit: <EditTournament />,
     round: <Round />, rounds: <Rounds />, groups: <Groups />, group: <GroupDetail />,
   };
-  const showNav = ["home", "hub", "board"].includes(screen);
+  const showNav = ["home", "hub", "board", "rounds", "groups"].includes(screen);
 
   return (
     <div className="phone">

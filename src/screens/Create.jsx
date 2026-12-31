@@ -21,7 +21,8 @@ export default function Create() {
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const [name, setName] = useState("");
+  const pf = useNav().params?.prefill || null;
+  const [name, setName] = useState(pf?.name || "");
   const [a, setA] = useState({ name: "Eagles", color: "#2E7D5B", kind: "crest", emoji: null, logoUrl: null });
   const [b, setB] = useState({ name: "Hawks", color: "#B68A2E", kind: "crest", emoji: null, logoUrl: null });
 

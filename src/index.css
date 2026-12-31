@@ -738,3 +738,19 @@ body {
 .csend { width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer; font-size: 17px; font-weight: 800; color: var(--ink);
   background: var(--saffron-grad); box-shadow: var(--saffron-sh); flex: 0 0 auto; }
 .csend:disabled { opacity: .4; }
+
+/* ---- Drop 5: home v2 — the cAddi bar ---- */
+.caddibar { display: flex; align-items: center; gap: 9px; margin-top: 12px;
+  border: 1px solid var(--glass-brd); border-radius: 18px; padding: 7px 7px 7px 13px;
+  background: var(--glass-grad); box-shadow: var(--glass-sh-sm); }
+.caddibar-orb { font-size: 15px; color: var(--gold2); flex: 0 0 auto;
+  text-shadow: 0 0 10px rgba(245,189,37,.5); }
+.caddibar input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit;
+  font-size: 13.5px; font-weight: 500; color: var(--ink); }
+.caddibar input:focus { outline: none; }
+.caddibar input::placeholder { color: var(--mut); }
+.homechips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.homecline { margin-top: 12px; border: 1px solid var(--glass-brd); border-radius: 14px; padding: 9px 13px;
+  background: rgba(255,255,255,.65); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-sh-dn); font-size: 13px; font-weight: 500; color: var(--ink); animation: chipIn .25s ease; }
+.homecline-name { color: var(--gold2); font-weight: 800; margin-right: 2px; }
