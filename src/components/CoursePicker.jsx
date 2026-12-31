@@ -4,8 +4,9 @@ import { useCourseApi } from "../api.js";
 // Course + tee picker for a day editor sheet. Pure selection UI — the parent
 // decides when to persist (Create attaches after redeem; Edit attaches on save).
 // value = { course: {courseId, name, city, region} | null, tee: {name, gender} | null, net: bool }
-export default function CoursePicker({ value, onChange }) {
-  const courses = useCourseApi();
+export default function CoursePicker({ value, onChange, endpoints }) {
+  const org = useCourseApi();
+  const courses = endpoints || org;
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
   const [tees, setTees] = useState(null);

@@ -64,7 +64,7 @@ export default function Roster() {
   };
 
   const share = async () => {
-    const text = `Join ${t.name} on cAdd-i — tournament code ${t.code}`;
+    const text = `Join ${t.name} on cAddi — tournament code ${t.code}`;
     if (navigator.share) { try { await navigator.share({ title: t.name, text, url: location.href }); } catch {} }
     else if (navigator.clipboard) { await navigator.clipboard.writeText(text); setMsg({ k: "ok", t: "Invite copied — paste it into your group chat." }); }
   };

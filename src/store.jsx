@@ -10,12 +10,14 @@ export function NavProvider({ children }) {
   const [screen, setScreen] = useState("home");
   const [code, setCode] = useState(null);     // current tournament code
   const [entry, setEntry] = useState(null);   // { matchId, hole }
+  const [params, setParams] = useState(null); // generic per-screen payload (Drop 2+)
   const [stack, setStack] = useState([]);
 
   const go = useCallback((next, opts = {}) => {
     setStack((s) => [...s, { screen, code }]);
     if (opts.code !== undefined) setCode(opts.code);
     if (opts.entry !== undefined) setEntry(opts.entry);
+    setParams(opts.params !== undefined ? opts.params : null);
     setScreen(next);
   }, [screen, code]);
 
@@ -29,11 +31,11 @@ export function NavProvider({ children }) {
   }, []);
 
   const reset = useCallback((next = "home") => {
-    setStack([]); setCode(null); setEntry(null); setScreen(next);
+    setStack([]); setCode(null); setEntry(null); setParams(null); setScreen(next);
   }, []);
 
   return (
-    <Nav.Provider value={{ screen, code, entry, go, back, reset, setCode, setEntry }}>
+    <Nav.Provider value={{ screen, code, entry, params, go, back, reset, setCode, setEntry }}>
       {children}
     </Nav.Provider>
   );
