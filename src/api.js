@@ -40,5 +40,32 @@ export function useScoreApi() {
       }),
     batch: (writes) =>
       api(`/api/score/batch`, { method: "PUT", body: JSON.stringify({ writes }) }),
+    gross: (matchId) => api(`/api/score/matches/${matchId}/gross`),
+    scoreGross: (matchId, hole, entries, clientTs) =>
+      api(`/api/score/matches/${matchId}/holes/${hole}/gross`, {
+        method: "PUT", body: JSON.stringify({ entries, clientTs }),
+      }),
+    honorMoment: (matchId, hole, kind, rosterEntryId) =>
+      api(`/api/score/matches/${matchId}/holes/${hole}/moments`, {
+        method: "POST", body: JSON.stringify({ kind, rosterEntryId }),
+      }),
+    moments: (code) => api(`/api/score/${code}/moments`),
+  };
+}
+
+// Organizer-side course + handicap helpers (GolfKit rides the server).
+export function useCourseApi() {
+  const api = useApi();
+  return {
+    search: (q) => api(`/api/organizer/courses/search?q=${encodeURIComponent(q)}`),
+    tees: (courseId) => api(`/api/organizer/courses/${courseId}/tees`),
+    attach: (tid, dayIndex, body) =>
+      api(`/api/organizer/tournaments/${tid}/days/${dayIndex}/course`, {
+        method: "PUT", body: JSON.stringify(body),
+      }),
+    setHandicap: (tid, entryId, handicapIndex) =>
+      api(`/api/organizer/tournaments/${tid}/roster/${entryId}`, {
+        method: "PATCH", body: JSON.stringify({ handicapIndex }),
+      }),
   };
 }
