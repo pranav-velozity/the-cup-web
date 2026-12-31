@@ -1,11 +1,12 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useApi, useScoreApi } from "../api.js";
 import { useNav } from "../store.jsx";
-import { Bar, Avatar, Spinner, Ticker } from "../components.jsx";
+import { Bar, Avatar, Spinner, Ticker, Wordmark } from "../components.jsx";
 import { mscore, matchDone } from "../lib/scoring.js";
 import { enqueue, flush, pendingCount } from "../lib/outbox.js";
 import { playTap, playConfirm } from "../lib/sound.js";
 import { T } from "../theme.js";
+import { courseHandicap, allocateStrokes } from "../lib/handicap.js";
 import StrokeEntry from "./StrokeEntry.jsx";
 import PhotoTiles from "../components/CameraAdd.jsx";
 
@@ -19,6 +20,11 @@ export default function Entry() {
   const [pending, setPending] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   const [caddi, setCaddi] = useState(false);
+  const [sheet, setSheet] = useState(null);      // gross sheet (players + scorecard) or null
+  const [grossLocal, setGrossLocal] = useState({}); // { "<hole>:<entryId>": gross } optimistic
+  const [classic, setClassic] = useState(false);  // escape hatch: direct winner entry
+  const [honorFor, setHonorFor] = useState(null); // kind pending a player pick
+  const [msg, setMsg] = useState(null);
   const timelineRef = useRef(null);
 
   const matchId = entry?.matchId;
@@ -33,6 +39,15 @@ export default function Entry() {
   }, [api, code, matchId, holes]);
 
   useEffect(() => { loadBoard(); }, [loadBoard]);
+
+  // Gross sheet: only singles match-play days with a course attached use it.
+  useEffect(() => {
+    if (!board || sheet !== null) return;
+    const mm = board.matches.find((x) => x.id === matchId);
+    const meta = (board.dayMeta || []).find((d) => d.dayIndex === mm?.dayIndex);
+    if (!mm || mm.format !== "singles" || !meta?.hasCourse) { setSheet(false); return; }
+    score.gross(matchId).then((g) => setSheet(g?.scorecard ? g : false)).catch(() => setSheet(false));
+  }, [board, matchId, sheet, score]);
 
   // Drain the outbox when we (re)gain connectivity.
   const trySync = useCallback(async () => {
@@ -84,6 +99,66 @@ export default function Entry() {
     else { totA += mm.pointsA; totB += mm.pointsB; }
   }
 
+  // ---- gross mode ---------------------------------------------------------
+  const grossMode = !!(sheet && sheet.scorecard && !classic);
+  const sc = sheet?.scorecard;
+  const strokesFor = (p) => {
+    if (!sheet?.net || !sc || p.handicapIndex == null) return new Array(18).fill(0);
+    if (Array.isArray(p.strokesByHole)) return p.strokesByHole;
+    const ch = courseHandicap(p.handicapIndex, sc.slope, sc.rating, sc.totals?.par);
+    return ch == null ? new Array(18).fill(0) : allocateStrokes(ch, sc.si);
+  };
+  const grossOf = (p, hole) => {
+    const k = `${hole}:${p.rosterEntryId}`;
+    if (k in grossLocal) return grossLocal[k];
+    const v = p.gross?.[hole];
+    return v == null ? null : Number(v);
+  };
+
+  const setGross = async (p, delta, absolute) => {
+    if (!editable) return;
+    const hole = sel + 1;
+    const par = Number(sc?.par?.[sel]) || 4;
+    const cur = grossOf(p, hole);
+    let next;
+    if (absolute !== undefined) next = absolute;
+    else if (cur == null) next = par;                 // first tap lands on par
+    else next = Math.min(20, Math.max(1, cur + delta));
+    setGrossLocal((g) => ({ ...g, [`${hole}:${p.rosterEntryId}`]: next }));
+    playTap();
+
+    // Optimistic derived result when both gross are in.
+    const other = (sheet.players || []).find((x) => x.rosterEntryId !== p.rosterEntryId);
+    const mine = next, theirs = other ? grossOf(other, hole) : null;
+    if (mine == null) {
+      const nh = holes.slice(); nh[sel] = null; setHoles(nh);
+    } else if (other && theirs != null) {
+      const sA = p.side === "A" ? mine - strokesFor(p)[sel] : theirs - strokesFor(other)[sel];
+      const sB = p.side === "B" ? mine - strokesFor(p)[sel] : theirs - strokesFor(other)[sel];
+      const res = sA < sB ? "A" : sB < sA ? "B" : "T";
+      const nh = holes.slice(); nh[sel] = res; setHoles(nh);
+      if (!matchDone(mscore(holes), m.playAll) && matchDone(mscore(nh), m.playAll)) playConfirm();
+    }
+
+    const clientTs = new Date().toISOString();
+    await enqueue({ matchId, hole, rosterEntryId: p.rosterEntryId, gross: next, clientTs });
+    setPending(await pendingCount());
+    if (navigator.onLine) trySync();
+  };
+
+  const callHonor = async (kind, p) => {
+    setHonorFor(null);
+    try {
+      await score.honorMoment(matchId, sel + 1, kind, p.rosterEntryId);
+      playConfirm();
+      setMsg({ k: "ok", t: `${kind === "chip_in" ? "Chip-in" : kind === "sandy" ? "Sandy" : "Snake"} recorded for ${shortName(p.name) || "player"} on ${sel + 1}.` });
+      setTimeout(() => setMsg(null), 3200);
+    } catch (e) {
+      setMsg({ k: "err", t: e.message || "Couldn't record that — try again when you're online." });
+      setTimeout(() => setMsg(null), 4000);
+    }
+  };
+
   const tap = async (r) => {
     if (!editable) return;
     const next = holes.slice();
@@ -108,17 +183,19 @@ export default function Entry() {
       <div className="pad">
         <Ticker items={board.ticker} colorA={board.teamA.color} colorB={board.teamB.color} style={{ marginTop: 0, marginBottom: 12 }} />
         <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
-          Day {m.dayIndex + 1} · Match play · {m.format === "scramble" ? "Scramble" : "Singles"} · Match {m.ordinal || ""}
+          Day {m.dayIndex + 1} · {sheet?.net ? "Net match play" : "Match play"} · {m.format === "scramble" ? "Scramble" : "Singles"} · Match {m.ordinal || ""}
           {m.pph > 1 ? ` · ${m.pph} pts/hole` : ""}
+          {sc ? <> · {sheet.scorecard.courseName || "Course"}{sheet.scorecard.teeName ? ` · ${sheet.scorecard.teeName}` : ""}</> : null}
         </div>
 
         {!online && <div className="offline" style={{ marginTop: 10 }}>📡 Offline — scores are saved on your phone and will sync when you're back. {pending} waiting.</div>}
         {online && pending > 0 && <div className="offline" style={{ marginTop: 10 }}>Syncing {pending}…</div>}
         {!editable && (
-          <div className="ban" style={{ marginTop: 10, background: "#EEF1EC", color: "#5a6b5f" }}>
+          <div className="ban" style={{ marginTop: 10, background: "#F4F4F1", color: "#6b6b64" }}>
             👀 View only — you're not playing in this match, so you can't change its score.
           </div>
         )}
+        {msg && <div className={`ban ${msg.k}`} style={{ marginTop: 10 }}>{msg.t}</div>}
 
         <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "12px 0 6px" }}>
           <Avatar team={{ name: A.name, color: A.color }} size={40} />
@@ -138,17 +215,90 @@ export default function Entry() {
           ))}
         </div>
 
-        <div style={{ textAlign: "center", fontWeight: 800, fontSize: 18, margin: "6px 0 10px" }}>Hole {sel + 1}</div>
-        <div style={{ display: "flex", gap: 9, opacity: editable ? 1 : .4, pointerEvents: editable ? "auto" : "none" }}>
-          <button className="bigbtn" style={{ background: A.color }} onClick={() => tap("A")} disabled={!editable}>{shortName(m.nameA)}</button>
-          <button className="bigbtn" style={{ background: "#C4CABD", color: "#1B2A22" }} onClick={() => tap("T")} disabled={!editable}>Tie</button>
-          <button className="bigbtn" style={{ background: B.color }} onClick={() => tap("B")} disabled={!editable}>{shortName(m.nameB)}</button>
-        </div>
-        <div className="help" style={{ textAlign: "center", marginTop: 10 }}>
-          {editable
-            ? "Tap a winner — it auto-jumps to the next hole. Tap the same one again to clear."
-            : "You can follow this match live, but only players in it (or the organizer) can enter scores."}
-        </div>
+        <div style={{ textAlign: "center", fontWeight: 800, fontSize: 18, margin: "6px 0 2px" }}>Hole {sel + 1}</div>
+        {sc && (
+          <div className="muted" style={{ textAlign: "center", fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
+            Par {sc.par[sel]} · {sc.yards[sel]} yds · SI {sc.si[sel]}
+          </div>
+        )}
+
+        {grossMode ? (
+          <>
+            <div style={{ opacity: editable ? 1 : .4, pointerEvents: editable ? "auto" : "none" }}>
+              {(sheet.players || []).map((p) => {
+                const g = grossOf(p, sel + 1);
+                const dots = strokesFor(p)[sel] || 0;
+                const col = p.side === "A" ? A.color : B.color;
+                const par = Number(sc.par[sel]);
+                return (
+                  <div key={p.rosterEntryId} className="grossrow">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, color: col, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {p.name || (p.side === "A" ? m.nameA : m.nameB)}
+                        {dots !== 0 && <span className="strokedots" title={`${Math.abs(dots)} stroke${Math.abs(dots) > 1 ? "s" : ""} here`}>{dots > 0 ? "●".repeat(Math.min(dots, 3)) : "○"}</span>}
+                      </div>
+                      {g != null && sheet.net && (
+                        <div className="muted" style={{ fontSize: 11, fontWeight: 600 }}>net {g - dots}</div>
+                      )}
+                    </div>
+                    <button className="gbtn" onClick={() => setGross(p, -1)} disabled={!editable || g == null || g <= 1}>−</button>
+                    <button className="gnum" style={g != null ? { borderColor: col, color: g < par ? col : "var(--ink)" } : {}}
+                      onClick={() => setGross(p, 0, g == null ? undefined : null)}>
+                      {g == null ? `Par ${par}` : g}
+                    </button>
+                    <button className="gbtn" onClick={() => setGross(p, +1)} disabled={!editable || g == null || g >= 20}>+</button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="help" style={{ textAlign: "center", marginTop: 8 }}>
+              {editable
+                ? `Tap the score to start at par, then − / +. The hole ${sheet.net ? "goes to the lower NET" : "goes to the lower"} score automatically. Tap a number again to clear.`
+                : "You can follow this match live, but only players in it (or the organizer) can enter scores."}
+            </div>
+
+            {editable && (
+              <div className="honorrow">
+                {[["chip_in", "🎯 Chip-in"], ["sandy", "🏖 Sandy"], ["snake", "🐍 Snake"]].map(([k, label]) => (
+                  <button key={k} className="honorbtn" onClick={() => setHonorFor(k)}>{label}</button>
+                ))}
+              </div>
+            )}
+            {honorFor && (
+              <div className="honorpick">
+                <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Who?</span>
+                {(sheet.players || []).map((p) => (
+                  <button key={p.rosterEntryId} className="honorbtn" style={{ borderColor: p.side === "A" ? A.color : B.color }}
+                    onClick={() => callHonor(honorFor, p)}>{shortName(p.name) || p.side}</button>
+                ))}
+                <button className="honorbtn" onClick={() => setHonorFor(null)}>✕</button>
+              </div>
+            )}
+            {editable && (
+              <button className="linkbtn" style={{ marginTop: 8 }} onClick={() => setClassic(true)}>
+                Enter the hole winner directly instead
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <div style={{ display: "flex", gap: 9, opacity: editable ? 1 : .4, pointerEvents: editable ? "auto" : "none", marginTop: 8 }}>
+              <button className="bigbtn" style={{ background: A.color }} onClick={() => tap("A")} disabled={!editable}>{shortName(m.nameA)}</button>
+              <button className="bigbtn" style={{ background: "#C9C9C2", color: "#221D13" }} onClick={() => tap("T")} disabled={!editable}>Tie</button>
+              <button className="bigbtn" style={{ background: B.color }} onClick={() => tap("B")} disabled={!editable}>{shortName(m.nameB)}</button>
+            </div>
+            <div className="help" style={{ textAlign: "center", marginTop: 10 }}>
+              {editable
+                ? "Tap a winner — it auto-jumps to the next hole. Tap the same one again to clear."
+                : "You can follow this match live, but only players in it (or the organizer) can enter scores."}
+            </div>
+            {editable && sheet && sheet.scorecard && classic && (
+              <button className="linkbtn" style={{ marginTop: 6 }} onClick={() => setClassic(false)}>
+                ‹ Back to stroke entry
+              </button>
+            )}
+          </>
+        )}
 
         <PhotoTiles code={code} canAdd={!!(board.canScoreAll || board.yourMatchIds?.length)} />
 
@@ -163,7 +313,7 @@ export default function Entry() {
           </div>
         </div>
 
-        <div className="caddi-handle" onClick={() => setCaddi(true)}>✨ cAdd-I ⌃</div>
+        <div className="caddi-handle" onClick={() => setCaddi(true)}>✨ <Wordmark size={13} color="#fff" /> ⌃</div>
       </div>
 
       {caddi && <div className="caddi-scrim" onClick={() => setCaddi(false)} />}
@@ -171,11 +321,11 @@ export default function Entry() {
         <div className="caddi-grip" onClick={() => setCaddi(false)} />
         <div style={{ textAlign: "center", padding: "4px 18px 26px" }}>
           <div style={{ fontSize: 30 }}>✨</div>
-          <div style={{ fontWeight: 800, fontSize: 18, marginTop: 4 }}>cAdd-I</div>
+          <div style={{ fontWeight: 800, fontSize: 18, marginTop: 4 }}><Wordmark size={18} /></div>
           <p className="muted" style={{ fontSize: 12.5, margin: "4px 0 12px" }}>Next Beta Version</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7, justifyContent: "center" }}>
             {["What club here?", "Read this putt", "How's my match swinging?"].map((q) => (
-              <span key={q} style={{ background: "#F3F6F0", border: "1px solid var(--line)", borderRadius: 16, padding: "7px 12px", fontSize: 12, color: "var(--mut)" }}>{q}</span>
+              <span key={q} style={{ background: "#F7F7F4", border: "1px solid var(--line)", borderRadius: 16, padding: "7px 12px", fontSize: 12, color: "var(--mut)" }}>{q}</span>
             ))}
           </div>
         </div>

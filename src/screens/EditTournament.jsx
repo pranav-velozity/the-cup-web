@@ -4,6 +4,7 @@ import { useNav } from "../store.jsx";
 import { Bar, Spinner } from "../components.jsx";
 import { SWATCHES } from "../theme.js";
 import { SCORING, FORMATS, SCORING_ORDER, FORMAT_ORDER, comboInfo, summarize, countLabel, countWord, defaultPph } from "../lib/formats.js";
+import CoursePicker from "../components/CoursePicker.jsx";
 
 // Post-setup editing. Names/teams are always editable; a day's format/count
 // locks the moment it has scores (the server enforces the same rule).
@@ -35,6 +36,11 @@ export default function EditTournament() {
       setDays(d.days.map((x) => ({
         day_index: x.day_index, scoring: x.scoring || "match", format: x.format,
         count: matchCounts[x.day_index] || 0, pph: x.points_per_hole, playAll: x.play_all !== false,
+        courseSel: x.course_id
+          ? { course: { courseId: x.course_id, name: x.course_name },
+              tee: x.tee_name ? { name: x.tee_name, gender: x.tee_gender || null } : null,
+              net: x.net !== false }
+          : null,
       })));
       setLocks(new Set(d.scoredDays || []));
     } catch (e) { setErr(e.message); }
@@ -56,6 +62,26 @@ export default function EditTournament() {
         await api(`/api/organizer/tournaments/${t.id}/days`, {
           method: "PUT",
           body: JSON.stringify({ days: editable.map((d) => ({ ...d, count: +d.count })) }),
+        });
+      }
+      // Course changes (attach / change / detach), unlocked days only.
+      for (const d of editable) {
+        const was = t.days.find((x) => x.day_index === d.day_index);
+        const cs = d.courseSel;
+        const had = !!was?.course_id;
+        const wants = !!(cs?.course && cs?.tee);
+        const changed = wants
+          ? String(cs.course.courseId) !== String(was?.course_id || "") ||
+            cs.tee.name !== was?.tee_name || (cs.tee.gender || null) !== (was?.tee_gender || null) ||
+            (cs.net !== false) !== (was?.net !== false)
+          : had;
+        if (!changed) continue;
+        await api(`/api/organizer/tournaments/${t.id}/days/${d.day_index}/course`, {
+          method: "PUT",
+          body: JSON.stringify(wants
+            ? { courseId: cs.course.courseId, courseName: cs.course.name,
+                tee: cs.tee.name, gender: cs.tee.gender || undefined, net: cs.net !== false }
+            : { courseId: null }),
         });
       }
       setSaved(true);
@@ -91,7 +117,7 @@ export default function EditTournament() {
               {SWATCHES.map((s) => (
                 <button key={s} onClick={() => setCol(s)}
                   style={{ width: 30, height: 30, borderRadius: "50%", background: s, cursor: "pointer",
-                    border: col === s ? "3px solid #1B2A22" : "3px solid transparent" }} />
+                    border: col === s ? "3px solid #221D13" : "3px solid transparent" }} />
               ))}
             </div>
           </div>
@@ -111,7 +137,7 @@ export default function EditTournament() {
                     ? <svg className="daytile-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
                     : <svg className="daytile-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={SCORING[d.scoring].icon} /></svg>}
                 </div>
-                <div className="daytile-fmt">{summarize(d)}</div>
+                <div className="daytile-fmt">{summarize(d)}{d.courseSel?.course ? <><br/>⛳ {d.courseSel.course.name}</> : null}</div>
                 <div className="daytile-cnt">
                   <span>{d.count} {countWord(d)}</span>
                   {locked ? <span className="muted" style={{ fontSize: 11 }}>Locked · has scores</span> : <span className="daytile-edit">Edit ›</span>}
@@ -193,6 +219,8 @@ export default function EditTournament() {
                   </div>
                 )}
               </div>
+
+              <CoursePicker value={d.courseSel} onChange={(cs) => setDay(sheetDay, { courseSel: cs })} />
 
               <button className="btn grn" style={{ marginTop: 18 }} onClick={() => setSheetDay(null)}>Done</button>
             </div>

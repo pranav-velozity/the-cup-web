@@ -8,11 +8,11 @@ import "./index.css";
 const pk = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 if (!pk) {
   document.getElementById("root").innerHTML =
-    '<div style="font-family:Outfit,sans-serif;padding:40px;color:#1B2A22">Missing VITE_CLERK_PUBLISHABLE_KEY — set it in your environment.</div>';
+    '<div style="font-family:Outfit,sans-serif;padding:40px;color:#221D13">Missing VITE_CLERK_PUBLISHABLE_KEY — set it in your environment.</div>';
   throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY");
 }
 
-// Clerk components themed to the cAdd-I light identity (green primary,
+// Clerk components themed to the cAdd-i light identity (green primary,
 // cream surfaces, Outfit). Used for the phone-OTP sign-in.
 const appearance = {
   variables: {

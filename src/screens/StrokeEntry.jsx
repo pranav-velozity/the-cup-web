@@ -125,7 +125,7 @@ export default function StrokeEntry({ code, matchId, back }) {
         {!online && <div className="offline" style={{ marginTop: 10 }}>📡 Offline — saved on your phone, will sync. {pending} waiting.</div>}
         {online && pending > 0 && <div className="offline" style={{ marginTop: 10 }}>Syncing {pending}…</div>}
         {!editable && (
-          <div className="ban" style={{ marginTop: 10, background: "#EEF1EC", color: "#5a6b5f" }}>
+          <div className="ban" style={{ marginTop: 10, background: "#F4F4F1", color: "#6b6b64" }}>
             👀 View only — only this pair (or the organizer) can enter its score.
           </div>
         )}

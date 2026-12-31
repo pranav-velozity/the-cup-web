@@ -8,6 +8,18 @@ import { Bar, Avatar, Spinner, Ticker } from "../components.jsx";
 import { saveRecent } from "../lib/recent.js";
 import GalleryPanel from "../components/GalleryPanel.jsx";
 
+// Moment dictionary — keep in sync with the server's moments.kind values.
+const MOMENT_ICON = { birdie: "🐦", eagle: "🦅", albatross: "🕊", ace: "🎯", chip_in: "🎯", sandy: "🏖", snake: "🐍", long_drive: "🚀", closest_pin: "📍" };
+const MOMENT_LABEL = { birdie: "birdie", eagle: "EAGLE", albatross: "ALBATROSS", ace: "ACE", chip_in: "chip-in", sandy: "sandy", snake: "three-putt snake", long_drive: "longest drive", closest_pin: "closest to the pin" };
+function timeAgo(ts) {
+  const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
+  if (s < 90) return "now";
+  if (s < 3600) return `${Math.round(s / 60)}m`;
+  if (s < 86400) return `${Math.round(s / 3600)}h`;
+  return `${Math.round(s / 86400)}d`;
+}
+
+
 // Small inline icon set for day headers + the view toggle.
 const ICONS = {
   match: <path d="M4 12l5-4v8zM20 12l-5-4v8zM10 12h4" />,        // two sides head-to-head
@@ -407,6 +419,22 @@ export default function Board() {
         {/* live feed — one line, flows like a broadcast ticker */}
         <Ticker items={board.ticker} colorA={A.color} colorB={B.color} />
 
+        {/* moments — birdies, chip-ins, sandies, the snake */}
+        {(board.moments || []).length > 0 && (
+          <div className="momcard">
+            <div className="lab" style={{ marginBottom: 4 }}>Moments</div>
+            {board.moments.slice(0, 6).map((mo) => (
+              <div key={mo.id} className={`momrow${mo.kind === "snake" ? " snake" : ""}`}>
+                <span className="momico">{MOMENT_ICON[mo.kind] || "✨"}</span>
+                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {mo.player_name || "Someone"} — {MOMENT_LABEL[mo.kind] || mo.kind}{mo.hole ? ` on ${mo.hole}` : ""}
+                </span>
+                <span className="momtime">{timeAgo(mo.created_at)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
 
         {/* sticky strip: day pills + dots + gallery/view controls stay pinned
             while the hero and ticker scroll away */}
@@ -465,7 +493,7 @@ export default function Board() {
         onTouchStart={(e) => { touch.current = null; e.stopPropagation(); }}>
         <div className="gdrawer-head">
           <b style={{ fontSize: 16 }}>Gallery</b>
-          <button className="pviewer-x" style={{ background: "#EEF1EC", color: "var(--ink)" }} onClick={() => setDrawer(false)}>✕</button>
+          <button className="pviewer-x" style={{ background: "#F4F4F1", color: "var(--ink)" }} onClick={() => setDrawer(false)}>✕</button>
         </div>
         <div className="gdrawer-body">
           {drawer && <GalleryPanel code={code} onChanged={load} />}

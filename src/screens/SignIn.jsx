@@ -70,9 +70,6 @@ export default function SignIn() {
       <div className="pad" style={{ paddingTop: 8 }}>
         <div style={{ textAlign: "center", marginBottom: 6 }}>
           <div className="sp-word" style={{ fontSize: 40 }}><Wordmark size={40} /></div>
-          <div className="sp-tag" style={{ fontSize: 13 }}>
-            <span className="c">Compete… </span><span className="d">मगर प्यार से</span>
-          </div>
         </div>
         <p className="sub" style={{ textAlign: "center" }}>
           Sign in with your phone — we text a one-time code. Players, organizers and admins all sign in the same way.

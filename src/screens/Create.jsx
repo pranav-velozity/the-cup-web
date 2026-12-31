@@ -4,10 +4,11 @@ import { useNav } from "../store.jsx";
 import { Bar } from "../components.jsx";
 import { SWATCHES, EMOJI } from "../theme.js";
 import { SCORING, FORMATS, SCORING_ORDER, FORMAT_ORDER, comboInfo, summarize, countLabel, countWord, defaultPph } from "../lib/formats.js";
+import CoursePicker from "../components/CoursePicker.jsx";
 
 const DEFAULT_DAYS = [
-  { scoring: "match", format: "singles", count: "", pph: 1, playAll: true },
-  { scoring: "match", format: "scramble", count: "", pph: 2, playAll: true },
+  { scoring: "match", format: "singles", count: "", pph: 1, playAll: true, courseSel: null },
+  { scoring: "match", format: "scramble", count: "", pph: 2, playAll: true, courseSel: null },
 ];
 
 export default function Create() {
@@ -46,7 +47,7 @@ export default function Create() {
   const setDay = (i, patch) => setDays((ds) => ds.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const setDayCount = (n) => setDays((ds) => {
     const next = ds.slice(0, n);
-    while (next.length < n) next.push({ scoring: "match", format: "singles", count: "", pph: 1, playAll: true });
+    while (next.length < n) next.push({ scoring: "match", format: "singles", count: "", pph: 1, playAll: true, courseSel: null });
     return next;
   });
 
@@ -144,6 +145,20 @@ export default function Create() {
         method: "POST",
         body: JSON.stringify({ code, name: name.trim() || "Untitled Cup", teamA: a, teamB: b, days: cleanDays }),
       });
+      // Attach any chosen courses (best-effort — the day editor can retry later).
+      for (let i = 0; i < days.length; i++) {
+        const cs = days[i].courseSel;
+        if (!cs?.course || !cs?.tee) continue;
+        try {
+          await api(`/api/organizer/tournaments/${t.id}/days/${i}/course`, {
+            method: "PUT",
+            body: JSON.stringify({
+              courseId: cs.course.courseId, courseName: cs.course.name,
+              tee: cs.tee.name, gender: cs.tee.gender || undefined, net: cs.net !== false,
+            }),
+          });
+        } catch (e) { console.error("course attach failed:", e.message); }
+      }
       reset("home");
       go("hub", { code: t.code });
     } catch (e) { setErr(e.message); setBusy(false); }
@@ -235,7 +250,7 @@ export default function Create() {
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 9 }}>
                       {SWATCHES.map((s) => (
                         <button key={s} onClick={() => set({ ...tm, color: s })}
-                          style={{ width: 38, height: 38, borderRadius: 10, border: "none", background: s, cursor: "pointer", outline: tm.color === s ? "3px solid #1B2A22" : "none", outlineOffset: 2 }} />
+                          style={{ width: 38, height: 38, borderRadius: 10, border: "none", background: s, cursor: "pointer", outline: tm.color === s ? "3px solid #221D13" : "none", outlineOffset: 2 }} />
                       ))}
                     </div>
                   </>
@@ -254,7 +269,7 @@ export default function Create() {
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 9 }}>
                       {SWATCHES.map((s) => (
                         <button key={s} onClick={() => set({ ...tm, color: s })}
-                          style={{ width: 32, height: 32, borderRadius: 9, border: "none", background: s, cursor: "pointer", outline: tm.color === s ? "3px solid #1B2A22" : "none", outlineOffset: 2 }} />
+                          style={{ width: 32, height: 32, borderRadius: 9, border: "none", background: s, cursor: "pointer", outline: tm.color === s ? "3px solid #221D13" : "none", outlineOffset: 2 }} />
                       ))}
                     </div>
                   </>
@@ -281,7 +296,7 @@ export default function Create() {
                     <span className="daytile-num">Day {i + 1}</span>
                     <svg className="daytile-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={SCORING[d.scoring].icon} /></svg>
                   </div>
-                  <div className="daytile-fmt">{summarize(d)}</div>
+                  <div className="daytile-fmt">{summarize(d)}{d.courseSel?.course ? <><br/>⛳ {d.courseSel.course.name}</> : null}</div>
                   <div className="daytile-cnt"><span className={+d.count >= 1 ? "" : "daytile-req"}>{+d.count >= 1 ? `${d.count} ${countWord(d)}` : `Set ${countWord(d)}`}</span><span className="daytile-edit">Edit ›</span></div>
                 </button>
               ))}
@@ -360,6 +375,8 @@ export default function Create() {
                   </div>
                 )}
               </div>
+
+              <CoursePicker value={d.courseSel} onChange={(cs) => setDay(sheetDay, { courseSel: cs })} />
 
               <button className="btn grn" style={{ marginTop: 18 }} onClick={() => setSheetDay(null)}>Done</button>
             </div>
