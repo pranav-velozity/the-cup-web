@@ -18,7 +18,12 @@ export default function StrokeEntry({ code, matchId, back }) {
   const [sel, setSel] = useState(0);
   const [pending, setPending] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
+  const [sc, setSc] = useState(null); // course scorecard (par/yards/si) when the day has one
   const stripRef = useRef(null);
+
+  useEffect(() => {
+    score.gross(matchId).then((g) => setSc(g?.scorecard || false)).catch(() => setSc(false));
+  }, [matchId, score]);
 
   const sdayOf = (b) => (b?.strokeDays || []).find((d) => d.pairs.some((p) => p.matchId === matchId));
   const pairFor = (b, sd, sideWanted) => sd?.pairs.find((p) => p.matchId === matchId && p.side === sideWanted);
@@ -164,7 +169,13 @@ export default function StrokeEntry({ code, matchId, back }) {
           ))}
         </div>
 
-        <div style={{ textAlign: "center", fontWeight: 800, fontSize: 18, margin: "6px 0 10px" }}>Hole {sel + 1}</div>
+        <div style={{ textAlign: "center", fontWeight: 800, fontSize: 18, margin: "6px 0 2px" }}>Hole {sel + 1}</div>
+        {sc && (
+          <div className="muted" style={{ textAlign: "center", fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
+            Par {sc.par[sel]} · {sc.yards[sel]} yds · SI {sc.si[sel]}
+            {sc.courseName ? ` · ${sc.courseName}` : ""}
+          </div>
+        )}
 
         {/* number row replaces the A / Tie / B buttons */}
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap", justifyContent: "center", opacity: editable ? 1 : .4, pointerEvents: editable ? "auto" : "none" }}>
