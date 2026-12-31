@@ -1,5 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useRoundsApi, useGroupsApi } from "../api.js";
+import { useRoundsApi, useGroupsApi, usePacksApi } from "../api.js";
+import CourseView from "../components/CourseView.jsx";
+import { yardsBetween } from "../lib/geo.js";
 import { useNav } from "../store.jsx";
 import { Bar, Spinner } from "../components.jsx";
 import CoursePicker from "../components/CoursePicker.jsx";
@@ -22,6 +24,15 @@ export default function Round() {
   const [groups, setGroups] = useState([]);
   const [shareTo, setShareTo] = useState({});
   const [posted, setPosted] = useState(null);   // post result
+  const [view, setView] = useState("card");     // card | course
+  const [pack, setPack] = useState(null);        // null=not loaded, "loading", false=failed, obj
+  const [wind, setWind] = useState(null);
+  const [pins, setPins] = useState({});          // hole -> pos
+  const [pos, setPos] = useState(null);          // GPS
+  const [drive, setDrive] = useState(null);      // pending confirm { hole, yds }
+  const driveMax = useRef({});                   // hole -> max yds from tee
+  const watchId = useRef(null);
+  const packs = usePacksApi();
   const stripRef = useRef(null);
 
   useEffect(() => {
@@ -42,6 +53,66 @@ export default function Round() {
     groupsApi.mine().then((d) => setGroups(d.groups || [])).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const openCourse = () => {
+    setView("course");
+    if (pack === null && round?.course_id && round?.tee_name) {
+      setPack("loading");
+      packs.pack(round.course_id, round.tee_name, round.tee_gender || undefined)
+        .then(setPack).catch(() => setPack(false));
+      packs.wind(round.course_id).then(setWind).catch(() => {});
+      packs.pins(round.course_id)
+        .then((d) => setPins(Object.fromEntries((d.pins || []).map((p) => [p.hole, p.pos]))))
+        .catch(() => {});
+    }
+    if (watchId.current == null && navigator.geolocation) {
+      watchId.current = navigator.geolocation.watchPosition(
+        (p) => setPos({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
+        () => {}, { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
+    }
+  };
+  useEffect(() => () => { if (watchId.current != null) navigator.geolocation?.clearWatch(watchId.current); }, []);
+
+  // Passive drive measurement: the farthest GPS sample from this hole's tee
+  // is the drive. On leaving the hole, ask one tap: count it?
+  const packHole = pack && pack !== "loading" ? pack.holes?.[sel] : null;
+  useEffect(() => {
+    if (!pos || !packHole) return;
+    const tee = packHole.map?.points?.tee || packHole.geometry?.tee;
+    if (!tee) return;
+    const toGreen = packHole.map?.points?.green?.center || packHole.geometry?.green?.center;
+    const y = yardsBetween(tee, pos);
+    const left = toGreen ? yardsBetween(pos, toGreen) : null;
+    // Only samples that look like a position after a tee shot, not the walk in.
+    if (y != null && y > 120 && (left == null || left > 25)) {
+      const k = packHole.number;
+      if (!driveMax.current[k] || y > driveMax.current[k]) driveMax.current[k] = Math.round(y);
+    }
+  }, [pos, packHole]);
+  const prevSel = useRef(sel);
+  useEffect(() => {
+    const was = prevSel.current;
+    prevSel.current = sel;
+    if (was === sel || !pack || pack === "loading") return;
+    const holeNo = was + 1;
+    const y = driveMax.current[holeNo];
+    const par = pack.scorecard?.par?.[was];
+    if (y && y >= 180 && par !== 3 && editable) setDrive({ hole: holeNo, yds: y });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
+  const confirmDrive = async (yes) => {
+    const d = drive; setDrive(null);
+    if (!yes || !d) return;
+    try { await rounds.moment(round.id, { kind: "long_drive", hole: d.hole, value: d.yds, unit: "yds", geo: pos || undefined }); }
+    catch (e) { setErr(e.message); }
+  };
+
+  const markPin = async (p) => {
+    const holeNo = sel + 1;
+    setPins((x) => ({ ...x, [holeNo]: p }));
+    try { await packs.markPin(round.course_id, holeNo, p, round.player_name || undefined); }
+    catch { /* shared pins are best-effort */ }
+  };
 
   const sc = round?.scorecard;
   const holes = round?.holes || [];
@@ -140,6 +211,34 @@ export default function Round() {
           <div className="rt"><b>{round.stableford ?? "—"}</b><span>PTS</span></div>
           <div className="rt"><b>{round.holes_played || 0}/18</b><span>HOLES</span></div>
         </div>
+
+        {round.course_id && (
+          <div className="seg" style={{ marginTop: 2 }}>
+            <button className={`segbtn${view === "card" ? " on" : ""}`} onClick={() => setView("card")}>Card</button>
+            <button className={`segbtn${view === "course" ? " on" : ""}`} onClick={openCourse}>Course</button>
+          </div>
+        )}
+
+        {drive && (
+          <div className="drivecard">
+            <b>🚀 ~{drive.yds} yds off the tee on {drive.hole}</b>
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button className="btn grn" style={{ flex: 1, padding: "9px" }} onClick={() => confirmDrive(true)}>Count it</button>
+              <button className="btn ghost" style={{ flex: 1, padding: "9px" }} onClick={() => confirmDrive(false)}>Nah</button>
+            </div>
+          </div>
+        )}
+
+        {view === "course" && (
+          pack === "loading" ? (
+            <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>Preparing the course… first load of the day takes a moment.</p></div>
+          ) : pack === false ? (
+            <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>Couldn't load the course view — numbers still work from the card.</p></div>
+          ) : packHole ? (
+            <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin}
+              position={pos} markerName={round.player_name} />
+          ) : null
+        )}
 
         <div className="cellstrip" ref={stripRef}>
           {Array.from({ length: 18 }, (_, i) => {

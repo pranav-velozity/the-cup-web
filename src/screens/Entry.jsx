@@ -7,6 +7,8 @@ import { enqueue, flush, pendingCount } from "../lib/outbox.js";
 import { playTap, playConfirm } from "../lib/sound.js";
 import { T } from "../theme.js";
 import { courseHandicap, allocateStrokes } from "../lib/handicap.js";
+import { usePacksApi } from "../api.js";
+import CourseView from "../components/CourseView.jsx";
 import StrokeEntry from "./StrokeEntry.jsx";
 import PhotoTiles from "../components/CameraAdd.jsx";
 
@@ -25,6 +27,13 @@ export default function Entry() {
   const [classic, setClassic] = useState(false);  // escape hatch: direct winner entry
   const [honorFor, setHonorFor] = useState(null); // kind pending a player pick
   const [msg, setMsg] = useState(null);
+  const [view, setView] = useState("card");
+  const [pack, setPack] = useState(null);
+  const [wind, setWind] = useState(null);
+  const [pins, setPins] = useState({});
+  const [pos, setPos] = useState(null);
+  const watchId = useRef(null);
+  const packs = usePacksApi();
   const timelineRef = useRef(null);
 
   const matchId = entry?.matchId;
@@ -98,6 +107,30 @@ export default function Entry() {
     if (mm.id === matchId) { totA += s.a * m.pph; totB += s.b * m.pph; }
     else { totA += mm.pointsA; totB += mm.pointsB; }
   }
+
+  const openCourse = () => {
+    setView("course");
+    if (pack === null && sheet?.courseId && sheet?.tee) {
+      setPack("loading");
+      packs.pack(sheet.courseId, sheet.tee, sheet.teeGender || undefined)
+        .then(setPack).catch(() => setPack(false));
+      packs.wind(sheet.courseId).then(setWind).catch(() => {});
+      packs.pins(sheet.courseId)
+        .then((d) => setPins(Object.fromEntries((d.pins || []).map((p) => [p.hole, p.pos]))))
+        .catch(() => {});
+    }
+    if (watchId.current == null && navigator.geolocation) {
+      watchId.current = navigator.geolocation.watchPosition(
+        (p) => setPos({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
+        () => {}, { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
+    }
+  };
+  useEffect(() => () => { if (watchId.current != null) navigator.geolocation?.clearWatch(watchId.current); }, []);
+  const markPin = async (p) => {
+    setPins((x) => ({ ...x, [sel + 1]: p }));
+    try { await packs.markPin(sheet.courseId, sel + 1, p); } catch { /* best-effort */ }
+  };
+  const packHole = pack && pack !== "loading" ? pack.holes?.[sel] : null;
 
   // ---- gross mode ---------------------------------------------------------
   const grossMode = !!(sheet && sheet.scorecard && !classic);
@@ -215,6 +248,21 @@ export default function Entry() {
           ))}
         </div>
 
+        {sheet?.courseId && (
+          <div className="seg" style={{ margin: "8px 0 2px" }}>
+            <button className={`segbtn${view === "card" ? " on" : ""}`} onClick={() => setView("card")}>Card</button>
+            <button className={`segbtn${view === "course" ? " on" : ""}`} onClick={openCourse}>Course</button>
+          </div>
+        )}
+        {view === "course" && (
+          pack === "loading" ? (
+            <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>Preparing the course… first load of the day takes a moment.</p></div>
+          ) : pack === false ? (
+            <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>Couldn't load the course view — numbers still work below.</p></div>
+          ) : packHole ? (
+            <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin} position={pos} />
+          ) : null
+        )}
         <div style={{ textAlign: "center", fontWeight: 800, fontSize: 18, margin: "6px 0 2px" }}>Hole {sel + 1}</div>
         {sc && (
           <div className="muted" style={{ textAlign: "center", fontSize: 12, fontWeight: 600, marginBottom: 8 }}>

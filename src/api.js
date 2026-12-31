@@ -45,9 +45,9 @@ export function useScoreApi() {
       api(`/api/score/matches/${matchId}/holes/${hole}/gross`, {
         method: "PUT", body: JSON.stringify({ entries, clientTs }),
       }),
-    honorMoment: (matchId, hole, kind, rosterEntryId) =>
+    honorMoment: (matchId, hole, kind, rosterEntryId, extra = {}) =>
       api(`/api/score/matches/${matchId}/holes/${hole}/moments`, {
-        method: "POST", body: JSON.stringify({ kind, rosterEntryId }),
+        method: "POST", body: JSON.stringify({ kind, rosterEntryId, ...extra }),
       }),
     moments: (code) => api(`/api/score/${code}/moments`),
   };
@@ -68,6 +68,7 @@ export function useRoundsApi() {
     post: (id, groupIds) =>
       api(`/api/rounds/${id}/post`, { method: "POST", body: JSON.stringify({ groupIds }) }),
     remove: (id) => api(`/api/rounds/${id}`, { method: "DELETE" }),
+    moment: (id, body) => api(`/api/rounds/${id}/moments`, { method: "POST", body: JSON.stringify(body) }),
   };
 }
 
@@ -81,6 +82,19 @@ export function useGroupsApi() {
     post: (id, body) => api(`/api/groups/${id}/posts`, { method: "POST", body: JSON.stringify({ body }) }),
     season: (id, opponentMemberId, windowEnd) =>
       api(`/api/groups/${id}/season`, { method: "POST", body: JSON.stringify({ opponentMemberId, windowEnd }) }),
+  };
+}
+
+// On-course packs, wind and pins (Drop 3).
+export function usePacksApi() {
+  const api = useApi();
+  return {
+    pack: (courseId, tee, gender) =>
+      api(`/api/packs/${courseId}/pack?tee=${encodeURIComponent(tee)}${gender ? `&gender=${gender}` : ""}`),
+    wind: (courseId) => api(`/api/packs/${courseId}/wind`),
+    pins: (courseId) => api(`/api/packs/${courseId}/pins`),
+    markPin: (courseId, hole, pos, name) =>
+      api(`/api/packs/${courseId}/pins`, { method: "POST", body: JSON.stringify({ hole, pos, name }) }),
   };
 }
 

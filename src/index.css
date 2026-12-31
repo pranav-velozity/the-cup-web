@@ -659,3 +659,47 @@ body {
   border-radius: 20px 20px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
   box-shadow: 0 -12px 40px rgba(34,29,19,.25), inset 0 1px 0 #fff; animation: sheetUp .28s cubic-bezier(.3,.9,.3,1); }
 @keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } }
+
+/* ---- Drop 3: on-course view ---- */
+.segbtn { flex: 1; border: none; background: transparent; font: inherit; font-weight: 700; font-size: 13px;
+  color: var(--mut); padding: 8px 0; border-radius: 9px; cursor: pointer; }
+.segbtn.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(34,29,19,.12), inset 0 1px 0 #fff; }
+.viewport { position: relative; border-radius: 22px; overflow: hidden; margin: 10px 0 0; background: #161310;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 10px 26px rgba(34,29,19,.22); min-height: 150px; }
+.vp-empty { display: flex; align-items: center; justify-content: center; padding: 26px 20px; background: #F4F4F1;
+  box-shadow: var(--glass-sh-dn); }
+.vp-scene { position: relative; transform: perspective(900px) rotateX(14deg) scale(1.06); transform-origin: 50% 70%; }
+.vp-sat { display: block; width: 100%; height: auto; cursor: crosshair; }
+.vp-pin { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: #fff;
+  border: 3px solid var(--gold); box-shadow: 0 2px 6px rgba(0,0,0,.45); transform: translate(-50%, -50%); pointer-events: none; }
+.haztag { position: absolute; transform: translate(-50%, -130%); background: var(--ink); color: #FFFDF6;
+  font-size: 11.5px; font-weight: 800; padding: 5px 9px; border-radius: 9px; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 6px 16px rgba(0,0,0,.4); animation: chipIn .18s ease; }
+.vp-rail { position: absolute; left: 12px; top: 12px; pointer-events: none; color: #FFFDF6;
+  text-shadow: 0 1px 2px rgba(0,0,0,.65), 0 4px 12px rgba(0,0,0,.4); }
+.bigyd { font-size: 44px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.bigyd span { font-size: 9px; font-weight: 800; letter-spacing: .14em; opacity: .85; }
+.railrow { display: flex; align-items: baseline; gap: 6px; margin-top: 7px; }
+.railrow b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.railrow span { font-size: 8.5px; font-weight: 800; letter-spacing: .14em; opacity: .85; }
+.railrow.plays b { color: #FFD967; }
+.windchip { display: inline-flex; align-items: center; gap: 5px; margin-top: 9px; font-size: 11px; font-weight: 800;
+  background: rgba(22,19,16,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.25); border-radius: 12px; padding: 4px 9px; }
+.windarr { display: inline-block; font-size: 12px; }
+.vp-pinbtn { position: absolute; right: 10px; bottom: 10px; border: 1px solid rgba(255,255,255,.35); cursor: pointer;
+  background: rgba(22,19,16,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #FFFDF6;
+  font: inherit; font-size: 11.5px; font-weight: 800; border-radius: 13px; padding: 7px 12px; }
+.vphint { position: absolute; left: 12px; bottom: 11px; font-size: 9.5px; font-weight: 700; letter-spacing: .04em;
+  color: rgba(255,253,246,.75); text-shadow: 0 1px 2px rgba(0,0,0,.6); pointer-events: none; max-width: 55%; }
+.attr { font-size: 9px; color: var(--mut); font-weight: 600; margin: 6px 0 2px; text-align: center; }
+.pingrid { margin-top: 10px; border: 1px solid var(--glass-brd); background: var(--glass-grad);
+  box-shadow: var(--glass-sh-sm); border-radius: 16px; padding: 10px; animation: chipIn .2s ease; }
+.pingrid-row { display: flex; gap: 7px; margin-bottom: 7px; }
+.pingrid-row:last-of-type { margin-bottom: 0; }
+.pincell { flex: 1; border: 1.5px solid var(--line); background: #fff; border-radius: 10px; padding: 10px 2px;
+  font: inherit; font-size: 11px; font-weight: 700; color: var(--ink); cursor: pointer; text-transform: capitalize; }
+.pincell.on { border-color: var(--gold2); background: #FBF3DC; color: var(--gold2); }
+.drivecard { margin-top: 10px; border: 1px solid #F0DFAE; border-radius: 16px; padding: 12px 14px;
+  background: linear-gradient(135deg, rgba(255,255,255,.85), rgba(255,255,255,0) 45%), linear-gradient(180deg, #FFFBEE, #FBF3DC);
+  box-shadow: var(--glass-sh-sm); animation: chipIn .25s ease; font-size: 14px; }
