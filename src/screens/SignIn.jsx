@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSignIn, useSignUp } from "@clerk/clerk-react";
+import { Wordmark } from "../components.jsx";
 
 // US-default E.164 normalization (10 digits -> +1..........).
 function normalizePhone(raw) {
@@ -65,10 +66,10 @@ export default function SignIn() {
 
   return (
     <div className="screen">
-      <div className="bar"><span style={{ fontWeight: 700 }}>Welcome</span><span className="wordmark">TOTO</span></div>
+      <div className="bar"><span style={{ fontWeight: 700 }}>Welcome</span><span className="wordmark"><Wordmark size={18} /></span></div>
       <div className="pad" style={{ paddingTop: 8 }}>
         <div style={{ textAlign: "center", marginBottom: 6 }}>
-          <div className="sp-word" style={{ fontSize: 40 }}>TOTO</div>
+          <div className="sp-word" style={{ fontSize: 40 }}><Wordmark size={40} /></div>
           <div className="sp-tag" style={{ fontSize: 13 }}>
             <span className="c">Compete… </span><span className="d">मगर प्यार से</span>
           </div>

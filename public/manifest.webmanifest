@@ -1,12 +1,12 @@
 {
-  "name": "TOTO — team golf scoring",
-  "short_name": "TOTO",
-  "description": "Live team match-play golf scoring.",
+  "name": "cAdd-I — golf with a caddie",
+  "short_name": "cAdd-I",
+  "description": "Live golf scoring with an AI caddie at its heart.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F3F6F0",
+  "background_color": "#161310",
   "theme_color": "#F3F6F0",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },

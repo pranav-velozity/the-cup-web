@@ -27,7 +27,7 @@ export function Bar({ title, onBack }) {
       ) : (
         <span style={{ fontWeight: 700 }}>{title}</span>
       )}
-      <img src="/icons/logo.png" alt="TOTO" className="barlogo" />
+      <img src="/icons/logo.png" alt="cAdd-I" className="barlogo" />
     </div>
   );
 }
@@ -66,11 +66,7 @@ export function BottomNav({ active, go, isAdmin, unread }) {
 export function Splash({ onDone }) {
   return (
     <div className="splash" onAnimationEnd={onDone}>
-      <div className="sp-word">TOTO</div>
-      <div className="sp-tag">
-        <span className="c">Compete… </span>
-        <span className="d">मगर प्यार से</span>
-      </div>
+      <div className="sp-word"><Wordmark size={56} /></div>
     </div>
   );
 }
@@ -83,6 +79,17 @@ export function Spinner() {
 // Static (latest first, no motion) until there are 3+ items; touch pauses it.
 // A brand-new headline briefly flashes the strip green.
 import { useEffect as _useEffect, useRef as _useRef, useState as _useState } from "react";
+
+// The brand wordmark: cAdd-I with the final I carrying top/bottom serif bars
+// (so it reads as a capital I, not an l). Use anywhere the name is rendered.
+export function Wordmark({ size = 18, color }) {
+  return (
+    <span style={{ fontWeight: 800, letterSpacing: "-.02em", fontSize: size, color, whiteSpace: "nowrap" }}>
+      cAdd-<span className="capI">I</span>
+    </span>
+  );
+}
+
 export function Ticker({ items, colorA, colorB, style }) {
   const [paused, setPaused] = _useState(false);
   const [fresh, setFresh] = _useState(false);

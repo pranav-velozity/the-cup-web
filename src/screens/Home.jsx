@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useUser } from "@clerk/clerk-react";
 import { useApi } from "../api.js";
 import { useNav } from "../store.jsx";
-import { Spinner } from "../components.jsx";
+import { Spinner, Wordmark } from "../components.jsx";
 import InstallPrompt, { InstallButton } from "../components/InstallPrompt.jsx";
 import { getRecent } from "../lib/recent.js";
 import { soundOn, setSoundOn } from "../lib/sound.js";
@@ -137,7 +137,7 @@ export default function Home() {
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M22 9l-6 6M16 9l6 6" /></svg>
             )}
           </button>
-          <img src="/icons/logo.png" alt="TOTO" className="barlogo" />
+          <img src="/icons/logo.png" alt="cAdd-I" className="barlogo" />
         </div>
       </div>
       <div className="pad">
@@ -239,7 +239,7 @@ export default function Home() {
             Designed by Pranav
             <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, #D9C38A, transparent)" }} />
           </div>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}>TOTO · v3.1</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v4.0</div>
         </div>
       </div>
     </div>
