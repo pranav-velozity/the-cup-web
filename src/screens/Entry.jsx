@@ -33,7 +33,9 @@ export default function Entry() {
   const [wind, setWind] = useState(null);
   const [pins, setPins] = useState({});
   const [pos, setPos] = useState(null);
+  const [gpsState, setGpsState] = useState(null);
   const watchId = useRef(null);
+  const windTimer = useRef(null);
   const packs = usePacksApi();
   const timelineRef = useRef(null);
 
@@ -121,12 +123,23 @@ export default function Entry() {
         .catch(() => {});
     }
     if (watchId.current == null && navigator.geolocation) {
-      watchId.current = navigator.geolocation.watchPosition(
-        (p) => setPos({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
-        () => {}, { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
+      setGpsState((g) => g || "waiting");
+      const ok = (p) => { setPos({ latitude: p.coords.latitude, longitude: p.coords.longitude }); setGpsState("live"); };
+      const bad = (e) => setGpsState(e?.code === 1 ? "blocked" : "waiting");
+      navigator.geolocation.getCurrentPosition(ok, bad, { enableHighAccuracy: true, timeout: 8000 });
+      watchId.current = navigator.geolocation.watchPosition(ok, bad,
+        { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
+    }
+    if (windTimer.current == null && sheet?.courseId) {
+      windTimer.current = setInterval(() => {
+        packs.wind(sheet.courseId).then(setWind).catch(() => {});
+      }, 10 * 60 * 1000);
     }
   };
-  useEffect(() => () => { if (watchId.current != null) navigator.geolocation?.clearWatch(watchId.current); }, []);
+  useEffect(() => () => {
+    if (watchId.current != null) navigator.geolocation?.clearWatch(watchId.current);
+    if (windTimer.current != null) clearInterval(windTimer.current);
+  }, []);
   const markPin = async (p) => {
     setPins((x) => ({ ...x, [sel + 1]: p }));
     try { await packs.markPin(sheet.courseId, sel + 1, p); } catch { /* best-effort */ }
@@ -292,7 +305,7 @@ export default function Entry() {
           ) : pack === false ? (
             <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>Couldn't load the course view — numbers still work below.</p></div>
           ) : packHole ? (
-            <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin} position={pos} />
+            <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin} position={pos} gpsState={gpsState} />
           ) : null
         )}
         <div style={{ textAlign: "center", fontWeight: 800, fontSize: 18, margin: "6px 0 2px" }}>Hole {sel + 1}</div>
@@ -321,19 +334,21 @@ export default function Entry() {
                         <div className="muted" style={{ fontSize: 11, fontWeight: 600 }}>net {g - dots}</div>
                       )}
                     </div>
-                    <button className="gbtn" onClick={() => setGross(p, -1)} disabled={!editable || g == null || g <= 1}>−</button>
-                    <button className="gnum" style={g != null ? { borderColor: col, color: g < par ? col : "var(--ink)" } : {}}
+                    <button className="gbtn" onClick={() => setGross(p, -1, g == null ? par - 1 : undefined)}
+                      disabled={!editable || (g ?? par) <= 1}>−</button>
+                    <button className={`gnum${g == null ? " ghost" : ""}`} style={g != null ? { borderColor: col, color: g < par ? col : "var(--ink)" } : {}}
                       onClick={() => setGross(p, 0, g == null ? undefined : null)}>
-                      {g == null ? `Par ${par}` : g}
+                      {g ?? par}
                     </button>
-                    <button className="gbtn" onClick={() => setGross(p, +1)} disabled={!editable || g == null || g >= 20}>+</button>
+                    <button className="gbtn" onClick={() => setGross(p, +1, g == null ? par + 1 : undefined)}
+                      disabled={!editable || (g ?? 0) >= 20}>+</button>
                   </div>
                 );
               })}
             </div>
             <div className="help" style={{ textAlign: "center", marginTop: 8 }}>
               {editable
-                ? `Tap the score to start at par, then − / +. The hole ${sheet.net ? "goes to the lower NET" : "goes to the lower"} score automatically. Tap a number again to clear.`
+                ? `− / + from par, or tap the number to take par. The hole ${sheet.net ? "goes to the lower NET" : "goes to the lower"} score automatically. Tap a set number to clear.`
                 : "You can follow this match live, but only players in it (or the organizer) can enter scores."}
             </div>
 
@@ -395,7 +410,11 @@ export default function Entry() {
 
       </div>
 
-      <CaddiSheet context={caddiContext} />
+      <CaddiSheet context={caddiContext}
+        header={view === "course" && packHole ? (
+          <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin}
+            position={pos} gpsState={gpsState} compact />
+        ) : null} />
     </div>
   );
 }

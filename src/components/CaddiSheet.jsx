@@ -7,12 +7,14 @@ const PERSONA_KEY = "toto-caddi-persona"; // storage keys keep legacy prefix
 // cAddi — the conversational caddie. Floating orb opens a frosted sheet;
 // `context()` supplies live numbers (hole, distances, wind, score state)
 // with every message, so the advice is grounded, not generic.
-export default function CaddiSheet({ context, opener }) {
+let statusMemo = null; // one status check per session, not per screen
+
+export default function CaddiSheet({ context, header }) {
   const api = useApi();
   const [open, setOpen] = useState(false);
   const [available, setAvailable] = useState(null);
   const [persona, setPersona] = useState(() => {
-    try { return localStorage.getItem(PERSONA_KEY) || "classic"; } catch { return "classic"; }
+    try { return localStorage.getItem(PERSONA_KEY) || "needle"; } catch { return "needle"; }
   });
   const [msgs, setMsgs] = useState([]);
   const [input, setInput] = useState("");
@@ -20,7 +22,8 @@ export default function CaddiSheet({ context, opener }) {
   const logRef = useRef(null);
 
   useEffect(() => {
-    api("/api/caddi/status").then((s) => setAvailable(!!s.configured)).catch(() => setAvailable(false));
+    if (!statusMemo) statusMemo = api("/api/caddi/status").then((s) => !!s.configured).catch(() => { statusMemo = null; return false; });
+    statusMemo.then(setAvailable);
   }, [api]);
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
@@ -65,11 +68,12 @@ export default function CaddiSheet({ context, opener }) {
           <div className="csheet-bar">
             <Wordmark size={16} />
             <div className="cpersona">
-              <button className={`cpill${persona === "classic" ? " on" : ""}`} onClick={() => setPersonaSafe("classic")}>Classic</button>
-              <button className={`cpill${persona === "needle" ? " on" : ""}`} onClick={() => setPersonaSafe("needle")}>Needle</button>
+              <button className={`cpill${persona === "classic" ? " on" : ""}`} onClick={() => setPersonaSafe("classic")}>Serious</button>
+              <button className={`cpill${persona === "needle" ? " on" : ""}`} onClick={() => setPersonaSafe("needle")}>Sarcastic</button>
             </div>
             <button className="csheet-x" onClick={() => setOpen(false)}>✕</button>
           </div>
+          {header && <div className="csheet-map">{header}</div>}
           <div className="clog" ref={logRef}>
             {msgs.length === 0 && (
               <div className="cstart">

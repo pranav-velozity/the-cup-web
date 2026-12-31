@@ -11,7 +11,7 @@ const posLabel = (p) => (p || "").replace("-", " ");
 // The on-course viewport — a hole's real satellite (overlays baked in by the
 // pack) in a gently tilted scene, numbers on a left rail, every tap answered
 // with a distance. All math is local; GPS optional (falls back to the tee).
-export default function CourseView({ hole, wind, pin, onMarkPin, position, markerName }) {
+export default function CourseView({ hole, wind, pin, onMarkPin, position, markerName, gpsState, compact }) {
   const [tag, setTag] = useState(null);         // { x, y, yds } tap answer
   const [gridOpen, setGridOpen] = useState(false);
   const imgRef = useRef(null);
@@ -30,6 +30,25 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
 
   const me = position || teePt || null;   // GPS, else the tee
   const usingTee = !position;
+
+  // Follow-me: with a live fix, zoom the scene to your ball -> the green.
+  const zoom = useMemo(() => {
+    if (!position || !fit || !img || !green?.center) return null;
+    const ball = fit.toPixel(position.latitude, position.longitude);
+    if (!ball) return null;
+    const W = img.width || 640, H = img.height || 640;
+    if (ball.x < -W * 0.2 || ball.x > W * 1.2 || ball.y < -H * 0.2 || ball.y > H * 1.2) return null; // not on this hole
+    const pts = [ball, map?.points?.green?.front, map?.points?.green?.center, map?.points?.green?.back].filter(Boolean);
+    const pad = 70;
+    const x0 = Math.max(0, Math.min(...pts.map((p) => p.x)) - pad);
+    const y0 = Math.max(0, Math.min(...pts.map((p) => p.y)) - pad);
+    const x1 = Math.min(W, Math.max(...pts.map((p) => p.x)) + pad);
+    const y1 = Math.min(H, Math.max(...pts.map((p) => p.y)) + pad);
+    const s = Math.min(W / (x1 - x0), H / (y1 - y0), 2.0);
+    if (s <= 1.08) return null; // barely zoomed — keep the whole hole
+    return { s, x0pct: (x0 / W) * 100, y0pct: (y0 / H) * 100,
+      ball: { left: (ball.x / W) * 100, top: (ball.y / H) * 100 } };
+  }, [position, fit, img, green, map]);
   const w = windForHole(wind, hole?.number);
 
   const dist = (target) => {
@@ -75,16 +94,23 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
 
   return (
     <>
-      <div className="viewport">
+      <div className={`viewport${compact ? " compact" : ""}`}>
         <div className="vp-scene">
-          <img ref={imgRef} className="vp-sat" alt={`Hole ${hole.number} satellite`}
-            src={`data:${img.mimeType};base64,${img.data}`} onClick={tap} />
-          {pinDot && <span className="vp-pin" style={{ left: `${pinDot.left}%`, top: `${pinDot.top}%` }} title={`Pin ${posLabel(pin)}`} />}
-          {tag && (
-            <span className="haztag" style={{ left: `${tag.left}%`, top: `${tag.top}%` }}>
-              {tag.yds} yds{usingTee ? " from tee" : ""}
-            </span>
-          )}
+          <div className="vp-zoom" style={zoom ? { transform: `scale(${zoom.s}) translate(-${zoom.x0pct}%, -${zoom.y0pct}%)` } : undefined}>
+            <img ref={imgRef} className="vp-sat" alt={`Hole ${hole.number} satellite`}
+              src={`data:${img.mimeType};base64,${img.data}`} onClick={tap} />
+            {zoom && <span className="vp-ball" style={{ left: `${zoom.ball.left}%`, top: `${zoom.ball.top}%` }} />}
+            {pinDot && <span className="vp-pin" style={{ left: `${pinDot.left}%`, top: `${pinDot.top}%` }} title={`Pin ${posLabel(pin)}`} />}
+            {tag && (
+              <span className="haztag" style={{ left: `${tag.left}%`, top: `${tag.top}%` }}>
+                {tag.yds} yds{usingTee ? " from tee" : ""}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className={`gpschip ${gpsState || (position ? "live" : "waiting")}`}>
+          {position ? <><i />GPS</> : gpsState === "blocked" ? "location off" : "finding you…"}
         </div>
 
         <div className="vp-rail">
@@ -105,7 +131,9 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
         <button className="vp-pinbtn" onClick={() => setGridOpen((v) => !v)}>
           {pin ? `Pin · ${posLabel(pin)}` : "Mark pin"}
         </button>
-        <div className="vphint">{usingTee ? "Distances from the tee — allow location for live numbers" : "Touch the course — everything answers"}</div>
+        <div className="vphint">{gpsState === "blocked"
+          ? "Location is blocked — allow it for cAddi in your phone Settings for live numbers"
+          : usingTee ? "Distances from the tee — finding your position…" : "Touch the course — everything answers"}</div>
       </div>
       <div className="attr">© Mapbox © OpenStreetMap · Weather data by Open-Meteo.com</div>
 

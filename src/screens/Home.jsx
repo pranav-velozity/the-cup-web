@@ -68,6 +68,7 @@ export default function Home() {
 
   const toggleSound = () => { const v = !snd; setSoundOn(v); setSnd(v); };
 
+  const retries = useRef(0);
   const load = useCallback(() => {
     Promise.allSettled([
       api("/api/organizer/tournaments"),
@@ -75,6 +76,13 @@ export default function Home() {
       rounds.mine(),
       groupsApi.mine(),
     ]).then(([o, p, r, g]) => {
+      // Early-session fetches can all fail (auth token settling, rate limits):
+      // keep the spinner and retry instead of showing an empty state.
+      if ([o, p, r, g].every((x) => x.status === "rejected")) {
+        if (retries.current < 3) { retries.current++; setTimeout(load, 1500 * retries.current); }
+        return;
+      }
+      retries.current = 0;
       const own = o.status === "fulfilled" ? o.value || [] : [];
       const joined = p.status === "fulfilled" ? p.value || [] : [];
       const myRounds = r.status === "fulfilled" ? r.value.rounds || [] : [];
@@ -220,7 +228,7 @@ export default function Home() {
             Designed by Pranav
             <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, #D9C38A, transparent)" }} />
           </div>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v4.5</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v4.6</div>
         </div>
       </div>
     </div>

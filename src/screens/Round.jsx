@@ -32,9 +32,13 @@ export default function Round() {
   const [wind, setWind] = useState(null);
   const [pins, setPins] = useState({});          // hole -> pos
   const [pos, setPos] = useState(null);          // GPS
+  const [gpsState, setGpsState] = useState(null); // live | waiting | blocked
   const [drive, setDrive] = useState(null);      // pending confirm { hole, yds }
   const driveMax = useRef({});                   // hole -> max yds from tee
+  const driveSeen = useRef({});                  // hole -> first-seen ts of current max
+  const driveDismissed = useRef({});              // hole -> true
   const watchId = useRef(null);
+  const windTimer = useRef(null);
   const packs = usePacksApi();
   const stripRef = useRef(null);
 
@@ -72,12 +76,23 @@ export default function Round() {
         .catch(() => {});
     }
     if (watchId.current == null && navigator.geolocation) {
-      watchId.current = navigator.geolocation.watchPosition(
-        (p) => setPos({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
-        () => {}, { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
+      setGpsState((g) => g || "waiting");
+      const ok = (p) => { setPos({ latitude: p.coords.latitude, longitude: p.coords.longitude }); setGpsState("live"); };
+      const bad = (e) => setGpsState(e?.code === 1 ? "blocked" : "waiting");
+      navigator.geolocation.getCurrentPosition(ok, bad, { enableHighAccuracy: true, timeout: 8000 });
+      watchId.current = navigator.geolocation.watchPosition(ok, bad,
+        { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
+    }
+    if (windTimer.current == null && round?.course_id) {
+      windTimer.current = setInterval(() => {
+        packs.wind(round.course_id).then(setWind).catch(() => {});
+      }, 10 * 60 * 1000);
     }
   };
-  useEffect(() => () => { if (watchId.current != null) navigator.geolocation?.clearWatch(watchId.current); }, []);
+  useEffect(() => () => {
+    if (watchId.current != null) navigator.geolocation?.clearWatch(watchId.current);
+    if (windTimer.current != null) clearInterval(windTimer.current);
+  }, []);
 
   // Passive drive measurement: the farthest GPS sample from this hole's tee
   // is the drive. On leaving the hole, ask one tap: count it?
@@ -89,12 +104,24 @@ export default function Round() {
     const toGreen = packHole.map?.points?.green?.center || packHole.geometry?.green?.center;
     const y = yardsBetween(tee, pos);
     const left = toGreen ? yardsBetween(pos, toGreen) : null;
-    // Only samples that look like a position after a tee shot, not the walk in.
-    if (y != null && y > 120 && (left == null || left > 25)) {
-      const k = packHole.number;
-      if (!driveMax.current[k] || y > driveMax.current[k]) driveMax.current[k] = Math.round(y);
+    const holeYds = Number(packHole.yards) || 999;
+    const k = packHole.number;
+    // A drive position: well past the tee, not at the green, and roughly ON
+    // the hole (tee->me->green adds up) — cart-path detours don't count.
+    const inCorridor = left == null || (y + left) <= holeYds * 1.15 + 40;
+    if (y != null && y > 120 && y < holeYds && (left == null || left > 25) && inCorridor) {
+      if (!driveMax.current[k] || y > driveMax.current[k] + 6) {
+        driveMax.current[k] = Math.round(y);
+        driveSeen.current[k] = Date.now();
+      }
+      // The ask-at-the-ball moment: position has settled for ~20s.
+      const stable = Date.now() - (driveSeen.current[k] || 0) > 20000;
+      if (stable && !drive && !driveDismissed.current[k] && editable &&
+          driveMax.current[k] >= 180 && Number(packHole.par) !== 3) {
+        setDrive({ hole: k, yds: Math.min(driveMax.current[k], holeYds - 10) });
+      }
     }
-  }, [pos, packHole]);
+  }, [pos, packHole, drive, editable]);
   const prevSel = useRef(sel);
   useEffect(() => {
     const was = prevSel.current;
@@ -103,11 +130,14 @@ export default function Round() {
     const holeNo = was + 1;
     const y = driveMax.current[holeNo];
     const par = pack.scorecard?.par?.[was];
-    if (y && y >= 180 && par !== 3 && editable) setDrive({ hole: holeNo, yds: y });
+    const holeYds = Number(pack.holes?.[was]?.yards) || 999;
+    if (y && y >= 180 && par !== 3 && editable && !driveDismissed.current[holeNo])
+      setDrive({ hole: holeNo, yds: Math.min(y, holeYds - 10) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel]);
   const confirmDrive = async (yes) => {
     const d = drive; setDrive(null);
+    if (d) driveDismissed.current[d.hole] = true;
     if (!yes || !d) return;
     try { await rounds.moment(round.id, { kind: "long_drive", hole: d.hole, value: d.yds, unit: "yds", geo: pos || undefined }); }
     catch (e) { setErr(e.message); }
@@ -274,7 +304,7 @@ export default function Round() {
             <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>Couldn't load the course view — numbers still work from the card.</p></div>
           ) : packHole ? (
             <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin}
-              position={pos} markerName={round.player_name} />
+              position={pos} gpsState={gpsState} markerName={round.player_name} />
           ) : null
         )}
 
@@ -303,18 +333,20 @@ export default function Round() {
         {editable ? (
           <>
             <div className="grossrow" style={{ justifyContent: "center", borderBottom: "none" }}>
-              <button className="gbtn" onClick={() => setGross(-1)} disabled={holes[sel] == null || holes[sel] <= 1}>−</button>
-              <button className="gnum" style={{ minWidth: 96 }} onClick={() => {
+              <button className="gbtn" onClick={() => setGross(-1, holes[sel] == null && sc ? Number(sc.par[sel]) - 1 : undefined)}
+                disabled={(holes[sel] ?? (sc ? Number(sc.par[sel]) : null)) == null || (holes[sel] ?? Number(sc?.par?.[sel])) <= 1}>−</button>
+              <button className={`gnum${holes[sel] == null ? " ghost" : ""}`} style={{ minWidth: 96 }} onClick={() => {
                 if (holes[sel] == null) { setGross(0); setTimeout(advance, 350); }
                 else setGross(0, null);
               }}>
-                {holes[sel] == null ? (sc ? `Par ${sc.par[sel]}` : "Score") : holes[sel]}
+                {holes[sel] ?? (sc ? Number(sc.par[sel]) : "—")}
               </button>
-              <button className="gbtn" onClick={() => setGross(+1)} disabled={holes[sel] == null || holes[sel] >= 20}>+</button>
+              <button className="gbtn" onClick={() => setGross(+1, holes[sel] == null && sc ? Number(sc.par[sel]) + 1 : undefined)}
+                disabled={(holes[sel] ?? 0) >= 20}>+</button>
               <button className="gbtn" style={{ width: "auto", padding: "0 14px", fontSize: 14 }} onClick={advance} disabled={sel >= 17}>Next ›</button>
             </div>
             <p className="help" style={{ textAlign: "center", marginTop: 6 }}>
-              Tap the score to take par, − / + to adjust, tap it again to clear.
+              − / + from par, or tap the number to take par. Tap it again to clear.
             </p>
             <button className="btn grn" style={{ marginTop: 16 }} disabled={!round.holes_played}
               onClick={() => { setSheetOpen(true); }}>
@@ -332,7 +364,11 @@ export default function Round() {
         )}
       </div>
 
-      <CaddiSheet context={caddiContext} />
+      <CaddiSheet context={caddiContext}
+        header={view === "course" && packHole && pack && pack !== "loading" ? (
+          <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin}
+            position={pos} gpsState={gpsState} compact />
+        ) : null} />
       {sheetOpen && (
         <div className="gdrawer-scrim" onClick={() => setSheetOpen(false)}>
           <div className="postsheet" onClick={(e) => e.stopPropagation()}>
