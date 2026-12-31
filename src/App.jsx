@@ -18,6 +18,10 @@ import Notifications, { hasUnseen } from "./screens/Notifications.jsx";
 import AdminView from "./screens/AdminView.jsx";
 import Gallery from "./screens/Gallery.jsx";
 import EditTournament from "./screens/EditTournament.jsx";
+import Round from "./screens/Round.jsx";
+import Rounds from "./screens/Rounds.jsx";
+import Groups from "./screens/Groups.jsx";
+import GroupDetail from "./screens/GroupDetail.jsx";
 
 function Shell() {
   const { screen, go, reset } = useNav();
@@ -37,6 +41,7 @@ function Shell() {
     hub: <Hub />, roster: <Roster />, pairings: <Pairings />,
     board: <Board />, entry: <Entry />, notifs: <Notifications />,
     adminview: <AdminView />, gallery: <Gallery />, edit: <EditTournament />,
+    round: <Round />, rounds: <Rounds />, groups: <Groups />, group: <GroupDetail />,
   };
   const showNav = ["home", "hub", "board"].includes(screen);
 

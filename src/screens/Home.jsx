@@ -137,12 +137,12 @@ export default function Home() {
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" /><path d="M22 9l-6 6M16 9l6 6" /></svg>
             )}
           </button>
-          <img src="/icons/logo.png" alt="cAdd-i" className="barlogo" />
+          <img src="/icons/logo.png" alt="cAddi" className="barlogo" />
         </div>
       </div>
       <div className="pad">
         <div className="h1">Hi {first} 👋</div>
-        <p className="sub">Start a tournament or jump into one you're playing.</p>
+        <p className="sub">Play a round, start a tournament, or jump back into one.</p>
 
         <InstallPrompt />
 
@@ -157,7 +157,29 @@ export default function Home() {
           </button>
         )}
 
-        <div className="tilepair">
+        <button className="quickround" onClick={() => go("round")}>
+          <span className="qr-ic">⛳</span>
+          <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+            <b style={{ fontSize: 15, display: "block" }}>Quick round</b>
+            <span className="qr-sub">Just you and the course — live net &amp; points</span>
+          </div>
+          <span style={{ fontSize: 18, opacity: .55 }}>›</span>
+        </button>
+        <div className="tilepair" style={{ marginTop: 11 }}>
+          <button className="bigtile rounds" onClick={() => go("rounds")}>
+            <div className="ic">
+              <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19V5" /><path d="M4 5l9 3-9 3" /><circle cx="17.5" cy="17.5" r="3.5" /></svg>
+            </div>
+            <div className="bt-txt"><b>My rounds</b><p>Your cards &amp; history</p></div>
+          </button>
+          <button className="bigtile groups" onClick={() => go("groups")}>
+            <div className="ic">
+              <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M2.5 19c.8-3 3.4-4.6 6.5-4.6s5.7 1.6 6.5 4.6" /><circle cx="17.3" cy="9.4" r="2.6" /><path d="M16.2 14.6c2.7.2 4.6 1.6 5.3 4" /></svg>
+            </div>
+            <div className="bt-txt"><b>Groups</b><p>Your crew &amp; seasons</p></div>
+          </button>
+        </div>
+        <div className="tilepair" style={{ marginTop: 11 }}>
           <button className="bigtile create" onClick={() => go("create")}>
             <div className="ic">
               <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
@@ -239,7 +261,7 @@ export default function Home() {
             Designed by Pranav
             <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, #D9C38A, transparent)" }} />
           </div>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v4.0</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v4.1</div>
         </div>
       </div>
     </div>

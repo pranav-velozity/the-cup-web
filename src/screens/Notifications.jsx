@@ -54,7 +54,7 @@ export default function Notifications() {
           <div style={{ background: "#FBF1D8", border: "1px solid #EBD9A6", borderRadius: 14, padding: 14, marginBottom: 14 }}>
             <b style={{ fontSize: 14 }}>Get a buzz when it matters</b>
             <p style={{ fontSize: 12.5, color: "#7a5b18", margin: "3px 0 10px" }}>
-              {pushSupported() ? "Turn on push to hear about match finishes and lead changes even when cAdd-i is closed." : "Add cAdd-i to your home screen first, then enable notifications from the installed app."}
+              {pushSupported() ? "Turn on push to hear about match finishes and lead changes even when cAddi is closed." : "Add cAddi to your home screen first, then enable notifications from the installed app."}
             </p>
             {pushSupported() && <button className="btn grn" style={{ marginTop: 0 }} onClick={turnOn} disabled={busy}>{busy ? "Enabling…" : "Turn on notifications"}</button>}
           </div>

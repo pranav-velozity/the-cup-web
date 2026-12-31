@@ -1,6 +1,6 @@
 {
-  "name": "cAdd-i — golf with a caddie",
-  "short_name": "cAdd-i",
+  "name": "cAddi — golf with a caddie",
+  "short_name": "cAddi",
   "description": "Live golf scoring with an AI caddie at its heart.",
   "start_url": "/",
   "scope": "/",

@@ -53,6 +53,37 @@ export function useScoreApi() {
   };
 }
 
+// Solo rounds + groups (Drop 2).
+export function useRoundsApi() {
+  const api = useApi();
+  return {
+    // player-side course lookup (same proxied GolfKit reads)
+    search: (q) => api(`/api/rounds/courses/search?q=${encodeURIComponent(q)}`),
+    tees: (courseId) => api(`/api/rounds/courses/${courseId}/tees`),
+    start: (body) => api(`/api/rounds`, { method: "POST", body: JSON.stringify(body) }),
+    mine: () => api(`/api/rounds`),
+    get: (id) => api(`/api/rounds/${id}`),
+    hole: (id, hole, gross) =>
+      api(`/api/rounds/${id}/holes/${hole}`, { method: "PUT", body: JSON.stringify({ gross }) }),
+    post: (id, groupIds) =>
+      api(`/api/rounds/${id}/post`, { method: "POST", body: JSON.stringify({ groupIds }) }),
+    remove: (id) => api(`/api/rounds/${id}`, { method: "DELETE" }),
+  };
+}
+
+export function useGroupsApi() {
+  const api = useApi();
+  return {
+    mine: () => api(`/api/groups`),
+    create: (body) => api(`/api/groups`, { method: "POST", body: JSON.stringify(body) }),
+    get: (id) => api(`/api/groups/${id}`),
+    addMember: (id, body) => api(`/api/groups/${id}/members`, { method: "POST", body: JSON.stringify(body) }),
+    post: (id, body) => api(`/api/groups/${id}/posts`, { method: "POST", body: JSON.stringify({ body }) }),
+    season: (id, opponentMemberId, windowEnd) =>
+      api(`/api/groups/${id}/season`, { method: "POST", body: JSON.stringify({ opponentMemberId, windowEnd }) }),
+  };
+}
+
 // Organizer-side course + handicap helpers (GolfKit rides the server).
 export function useCourseApi() {
   const api = useApi();

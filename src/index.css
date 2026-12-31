@@ -1,5 +1,5 @@
 /* ============================================================
-   cAdd-i — global styles (v15 constitution)
+   cAddi — global styles (v15 constitution)
    ============================================================ */
 @import url("https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@600;700&display=swap");
 
@@ -9,7 +9,7 @@
   --mut: #75756E;
   --line: #ECECE8;
   --green: #2E7D5B;      /* state + team green; LIVE uses #2EAE72 */
-  --gold: #F5BD25;       /* saffron — cAdd-i + one primary action per screen */
+  --gold: #F5BD25;       /* saffron — cAddi + one primary action per screen */
   --gold2: #8F6B00;      /* saffron text/strokes on light */
   /* raised clear glass — information material */
   --glass-grad: linear-gradient(135deg, rgba(255,255,255,.9), rgba(255,255,255,0) 45%), linear-gradient(180deg, #FFFFFF, #F9F9F5);
@@ -17,7 +17,7 @@
   --glass-sh: inset 0 1px 0 #fff, inset 0 -2px 5px rgba(34,29,19,.05), 0 3px 7px rgba(34,29,19,.07), 0 14px 28px rgba(34,29,19,.09);
   --glass-sh-sm: inset 0 1px 0 #fff, inset 0 -2px 4px rgba(34,29,19,.04), 0 2px 5px rgba(34,29,19,.06), 0 8px 18px rgba(34,29,19,.07);
   --glass-sh-dn: inset 0 1px 0 #fff, 0 1px 3px rgba(34,29,19,.05);
-  /* saffron glass — cAdd-i + the primary action */
+  /* saffron glass — cAddi + the primary action */
   --saffron-grad: linear-gradient(135deg, rgba(255,255,255,.8), rgba(255,255,255,0) 45%), linear-gradient(180deg, rgba(255,219,120,.95), rgba(240,180,28,.9));
   --saffron-sh: inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 4px rgba(120,86,6,.25), 0 6px 14px rgba(170,120,10,.22);
 }
@@ -290,7 +290,7 @@ body {
 .offline { background: #FBF3DC; border: 1px solid #F0DFAE; color: var(--gold2); border-radius: 10px;
   padding: 8px 12px; font-size: 12.5px; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
 
-/* cAdd-i pull-up */
+/* cAddi pull-up */
 .caddi-handle { margin: 18px auto 4px; width: fit-content; background: var(--ink); color: #fff;
   border-radius: 20px; padding: 9px 18px; font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 7px; cursor: pointer; }
 .caddi-scrim { position: absolute; inset: 0; background: rgba(20,28,22,.28); z-index: 20; }
@@ -569,7 +569,7 @@ body {
 @keyframes chippulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
 
 
-/* ---- brand: the i in cAdd-i carries the gold spark as its dot ---- */
+/* ---- brand: the i in cAddi carries the gold spark as its dot ---- */
 .brandi { position: relative; display: inline-block; }
 .brandi .tittle { position: absolute; left: 50%; transform: translateX(-50%); top: -.42em; font-size: .44em; line-height: 1; color: var(--gold); }
 
@@ -632,3 +632,30 @@ body {
 .teechip.on { border-color: var(--ink); background: #FBFAF6; }
 .crsattached { display: flex; align-items: center; gap: 9px; border: 1px solid #F0DFAE; border-radius: 12px; padding: 10px 12px; margin-top: 8px;
   background: linear-gradient(135deg, rgba(255,255,255,.85), rgba(255,255,255,0) 45%), linear-gradient(180deg, #FFFBEE, #FBF3DC); }
+
+/* ---- Drop 2: quick round + round play ---- */
+.quickround { width: 100%; display: flex; align-items: center; gap: 12px; border: none; cursor: pointer;
+  font: inherit; color: var(--ink); border-radius: 16px; padding: 14px 15px; margin-bottom: 11px;
+  background: var(--saffron-grad); box-shadow: var(--saffron-sh); transition: transform .12s ease; }
+.quickround:active { transform: scale(.985); }
+.qr-ic { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; font-size: 19px;
+  border-radius: 12px; background: rgba(255,255,255,.55); box-shadow: inset 0 1px 0 #fff; flex: 0 0 auto; }
+.qr-sub { font-size: 11.5px; font-weight: 600; color: rgba(34,29,19,.72); }
+.roundtotals { display: flex; gap: 8px; margin: 12px 0 10px; }
+.rt { flex: 1; text-align: center; border: 1px solid var(--glass-brd); background: var(--glass-grad);
+  box-shadow: var(--glass-sh-dn); border-radius: 13px; padding: 9px 4px 7px; }
+.rt b { display: block; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rt span { font-size: 9px; font-weight: 800; letter-spacing: .14em; color: var(--mut); }
+.cellstrip { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
+.cellstrip::-webkit-scrollbar { display: none; }
+.cellno { display: block; font-size: 9px; font-weight: 800; color: var(--mut); }
+.cellval { display: block; font-size: 15px; font-weight: 800; min-height: 18px; }
+.cell.birdie .cellval { color: var(--green); }
+.cell.over .cellval { color: var(--mut); }
+.gdrawer-scrim { position: absolute; inset: 0; background: rgba(34,29,19,.3); z-index: 40;
+  display: flex; align-items: flex-end; animation: fadeIn .2s ease; }
+@keyframes fadeIn { from { opacity: 0; } }
+.postsheet { width: 100%; background: rgba(252,252,249,.92); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  border-radius: 20px 20px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: 0 -12px 40px rgba(34,29,19,.25), inset 0 1px 0 #fff; animation: sheetUp .28s cubic-bezier(.3,.9,.3,1); }
+@keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } }
