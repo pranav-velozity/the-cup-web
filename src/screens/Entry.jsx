@@ -9,6 +9,8 @@ import { T } from "../theme.js";
 import { courseHandicap, allocateStrokes } from "../lib/handicap.js";
 import { usePacksApi } from "../api.js";
 import CourseView from "../components/CourseView.jsx";
+import CaddiSheet from "../components/CaddiSheet.jsx";
+import { yardsBetween, windForHole, playsLike, bearingBetween } from "../lib/geo.js";
 import StrokeEntry from "./StrokeEntry.jsx";
 import PhotoTiles from "../components/CameraAdd.jsx";
 
@@ -21,7 +23,6 @@ export default function Entry() {
   const [sel, setSel] = useState(entry?.hole ?? 0);
   const [pending, setPending] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
-  const [caddi, setCaddi] = useState(false);
   const [sheet, setSheet] = useState(null);      // gross sheet (players + scorecard) or null
   const [grossLocal, setGrossLocal] = useState({}); // { "<hole>:<entryId>": gross } optimistic
   const [classic, setClassic] = useState(false);  // escape hatch: direct winner entry
@@ -131,6 +132,37 @@ export default function Entry() {
     try { await packs.markPin(sheet.courseId, sel + 1, p); } catch { /* best-effort */ }
   };
   const packHole = pack && pack !== "loading" ? pack.holes?.[sel] : null;
+
+  const caddiContext = () => {
+    const ctx = { mode: "tournament_match", hole: sel + 1 };
+    if (m) {
+      ctx.match = {
+        format: m.format, score: `${m.nameA} ${mscore(holes).a}-${mscore(holes).b} ${m.nameB}`,
+        thru: holes.filter((h) => h).length, playAll: m.playAll,
+        net: !!sheet?.net,
+      };
+    }
+    if (sc) ctx.holeFacts = { par: sc.par[sel], yards: sc.yards[sel], si: sc.si[sel], course: sheet?.scorecard?.courseName };
+    if (sheet?.players) ctx.players = sheet.players.map((p) => ({
+      name: p.name, side: p.side, courseHandicap: p.courseHandicap,
+      strokesThisHole: (strokesFor(p)[sel] || 0), gross: p.gross?.[sel + 1] ?? null,
+    }));
+    if (packHole) {
+      const green = packHole.map?.points?.green || packHole.geometry?.green || {};
+      const me = pos || packHole.map?.points?.tee || packHole.geometry?.tee || null;
+      const d = (t) => (me && t ? Math.round(yardsBetween(me, t)) : null);
+      ctx.distances = { toCenter: d(green.center), toFront: d(green.front), toBack: d(green.back), fromGPS: !!pos };
+      const w = windForHole(wind, sel + 1);
+      if (w) {
+        ctx.wind = w;
+        const b = me && green.center ? bearingBetween(me, green.center) : null;
+        const p = ctx.distances.toCenter != null ? playsLike(ctx.distances.toCenter, w.speedMph, w.fromDeg, b) : null;
+        if (p) ctx.playsLike = p.yards;
+      }
+      if (pins[sel + 1]) ctx.pin = pins[sel + 1];
+    }
+    return ctx;
+  };
 
   // ---- gross mode ---------------------------------------------------------
   const grossMode = !!(sheet && sheet.scorecard && !classic);
@@ -361,23 +393,9 @@ export default function Entry() {
           </div>
         </div>
 
-        <div className="caddi-handle" onClick={() => setCaddi(true)}>✨ <Wordmark size={13} color="#fff" /> ⌃</div>
       </div>
 
-      {caddi && <div className="caddi-scrim" onClick={() => setCaddi(false)} />}
-      <div className={`caddi-sheet${caddi ? " open" : ""}`}>
-        <div className="caddi-grip" onClick={() => setCaddi(false)} />
-        <div style={{ textAlign: "center", padding: "4px 18px 26px" }}>
-          <div style={{ fontSize: 30 }}>✨</div>
-          <div style={{ fontWeight: 800, fontSize: 18, marginTop: 4 }}><Wordmark size={18} /></div>
-          <p className="muted" style={{ fontSize: 12.5, margin: "4px 0 12px" }}>Next Beta Version</p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 7, justifyContent: "center" }}>
-            {["What club here?", "Read this putt", "How's my match swinging?"].map((q) => (
-              <span key={q} style={{ background: "#F7F7F4", border: "1px solid var(--line)", borderRadius: 16, padding: "7px 12px", fontSize: 12, color: "var(--mut)" }}>{q}</span>
-            ))}
-          </div>
-        </div>
-      </div>
+      <CaddiSheet context={caddiContext} />
     </div>
   );
 }
