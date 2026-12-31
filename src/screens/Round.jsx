@@ -19,6 +19,7 @@ export default function Round() {
   const [phase, setPhase] = useState(params?.roundId ? "loading" : "setup");
   const [cs, setCs] = useState(null);           // CoursePicker value
   const [hcp, setHcp] = useState("");
+  const [autoHcp, setAutoHcp] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [sel, setSel] = useState(0);
@@ -53,6 +54,9 @@ export default function Round() {
 
   useEffect(() => {
     groupsApi.mine().then((d) => setGroups(d.groups || [])).catch(() => {});
+    rounds.handicap().then((h) => {
+      if (h?.index != null) { setAutoHcp(h); setHcp((v) => v || String(h.index)); }
+    }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -216,6 +220,11 @@ export default function Round() {
         <div className="lab" style={{ marginTop: 14 }}>Your handicap index <span className="muted" style={{ textTransform: "none", letterSpacing: 0 }}>· optional</span></div>
         <input className="inp" style={{ width: 110 }} placeholder="12.4" inputMode="decimal"
           value={hcp} onChange={(e) => setHcp(e.target.value)} />
+        {autoHcp && String(autoHcp.index) === hcp.trim() && (
+          <p className="help" style={{ marginTop: 5 }}>
+            Your cAddi handicap{autoHcp.provisional ? " (provisional)" : ""} from {autoHcp.roundsUsed} posted round{autoHcp.roundsUsed === 1 ? "" : "s"} — edit it if you hold an official index.
+          </p>
+        )}
         <button className="btn grn" style={{ marginTop: 18 }} disabled={busy || (cs?.course && !cs?.tee)}
           onClick={teeOff}>{busy ? "…" : "Tee off ›"}</button>
         {cs?.course && !cs?.tee && <p className="help" style={{ textAlign: "center", marginTop: 8 }}>Pick your tees first.</p>}

@@ -69,6 +69,8 @@ export function useRoundsApi() {
       api(`/api/rounds/${id}/post`, { method: "POST", body: JSON.stringify({ groupIds }) }),
     remove: (id) => api(`/api/rounds/${id}`, { method: "DELETE" }),
     moment: (id, body) => api(`/api/rounds/${id}/moments`, { method: "POST", body: JSON.stringify(body) }),
+    handicap: () => api(`/api/rounds/handicap`),
+    stats: () => api(`/api/rounds/stats`),
   };
 }
 
