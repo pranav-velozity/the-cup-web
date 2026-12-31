@@ -6,9 +6,9 @@ import { Bar } from "../components.jsx";
 
 export default function Join() {
   const api = useApi();
-  const { back, go } = useNav();
+  const { back, go, params } = useNav();
   const { user } = useUser();
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(params?.code || "");
   const [name, setName] = useState(user?.firstName || "");
   const [err, setErr] = useState(null);
   const [diag, setDiag] = useState(null);

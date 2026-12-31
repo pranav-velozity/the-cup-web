@@ -39,6 +39,8 @@ const IC = {
   admin: <path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z" />,
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></>,
   gallery: <><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.6" /><path d="M21 15l-5-5L5 21" /></>,
+  rounds: <><path d="M5 20V4" /><path d="M5 4l9 3-9 3" /><circle cx="17.5" cy="17.5" r="3" /></>,
+  groups: <><circle cx="9" cy="8" r="3" /><path d="M3 19c.8-2.8 3.2-4.3 6-4.3s5.2 1.5 6 4.3" /><circle cx="17.2" cy="9.3" r="2.4" /><path d="M16.4 14.3c2.4.3 4.1 1.6 4.8 3.7" /></>,
 };
 
 export function BottomNav({ active, go, isAdmin, unread }) {
@@ -55,8 +57,8 @@ export function BottomNav({ active, go, isAdmin, unread }) {
   return (
     <div className="bottomnav">
       {item("home", "Home", IC.home)}
-      {item("create", "Create", IC.create)}
-      {item("join", "Play", IC.play)}
+      {item("rounds", "Rounds", IC.rounds)}
+      {item("groups", "Groups", IC.groups)}
       {item("notifs", "Alerts", IC.bell, unread)}
       {isAdmin && item("admin", "Admin", IC.admin)}
     </div>

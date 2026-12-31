@@ -212,7 +212,7 @@ export default function Round() {
       <div className="pad">
         <p className="sub">Just you and the course. Pick where you're playing — or skip the course for a plain card.</p>
         {err && <div className="ban err">{err}</div>}
-        <CoursePicker value={cs} onChange={setCs} endpoints={rounds} />
+        <CoursePicker value={cs} onChange={setCs} endpoints={rounds} initialQuery={params?.courseQuery} />
         <div className="lab" style={{ marginTop: 14 }}>Your handicap index <span className="muted" style={{ textTransform: "none", letterSpacing: 0 }}>· optional</span></div>
         <input className="inp" style={{ width: 110 }} placeholder="12.4" inputMode="decimal"
           value={hcp} onChange={(e) => setHcp(e.target.value)} />

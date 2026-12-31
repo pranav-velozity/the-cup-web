@@ -1,21 +1,30 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCourseApi } from "../api.js";
 
 // Course + tee picker for a day editor sheet. Pure selection UI — the parent
 // decides when to persist (Create attaches after redeem; Edit attaches on save).
 // value = { course: {courseId, name, city, region} | null, tee: {name, gender} | null, net: bool }
-export default function CoursePicker({ value, onChange, endpoints }) {
+export default function CoursePicker({ value, onChange, endpoints, initialQuery }) {
   const org = useCourseApi();
   const courses = endpoints || org;
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery || "");
   const [results, setResults] = useState(null);
   const [tees, setTees] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const seq = useRef(0);
+  const booted = useRef(false);
 
   const v = value || { course: null, tee: null, net: true };
   const set = (patch) => onChange({ ...v, ...patch });
+
+  // Concierge handoff: "round at Twin Creeks" arrives with the query — run it.
+  useEffect(() => {
+    if (booted.current || !initialQuery || initialQuery.trim().length < 3) return;
+    booted.current = true;
+    search();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery]);
 
   const search = async () => {
     const my = ++seq.current;
