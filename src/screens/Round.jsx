@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRoundsApi, useGroupsApi, usePacksApi } from "../api.js";
 import CourseView from "../components/CourseView.jsx";
+import CaddiSheet from "../components/CaddiSheet.jsx";
+import { windForHole, playsLike, bearingBetween } from "../lib/geo.js";
 import { yardsBetween } from "../lib/geo.js";
 import { useNav } from "../store.jsx";
 import { Bar, Spinner } from "../components.jsx";
@@ -174,6 +176,33 @@ export default function Round() {
 
   const vsParLabel = (v) => (v == null ? "—" : v === 0 ? "E" : v > 0 ? `+${v}` : `${v}`);
 
+  // Live grounding for cAddi — whatever the screen knows right now.
+  const caddiContext = () => {
+    const ctx = {
+      mode: "solo_round",
+      course: round?.course_name || null, tee: round?.tee_name || null,
+      handicapIndex: round?.handicap_index ?? null,
+      hole: sel + 1,
+      score: { gross: round?.gross_total, vsPar: round?.vs_par, stableford: round?.stableford, holesPlayed: round?.holes_played },
+    };
+    if (sc) ctx.holeFacts = { par: sc.par[sel], yards: sc.yards[sel], si: sc.si[sel] };
+    if (packHole) {
+      const green = packHole.map?.points?.green || packHole.geometry?.green || {};
+      const me = pos || packHole.map?.points?.tee || packHole.geometry?.tee || null;
+      const d = (t) => (me && t ? Math.round(yardsBetween(me, t)) : null);
+      ctx.distances = { toCenter: d(green.center), toFront: d(green.front), toBack: d(green.back), fromGPS: !!pos };
+      const w = windForHole(wind, sel + 1);
+      if (w) {
+        ctx.wind = w;
+        const b = me && green.center ? bearingBetween(me, green.center) : null;
+        const p = ctx.distances.toCenter != null ? playsLike(ctx.distances.toCenter, w.speedMph, w.fromDeg, b) : null;
+        if (p) ctx.playsLike = p.yards;
+      }
+      if (pins[sel + 1]) ctx.pin = pins[sel + 1];
+    }
+    return ctx;
+  };
+
   if (phase === "loading") return (<div className="screen"><Bar title="Round" onBack={back} /><Spinner /></div>);
 
   // ---------- setup ----------
@@ -294,6 +323,7 @@ export default function Round() {
         )}
       </div>
 
+      <CaddiSheet context={caddiContext} />
       {sheetOpen && (
         <div className="gdrawer-scrim" onClick={() => setSheetOpen(false)}>
           <div className="postsheet" onClick={(e) => e.stopPropagation()}>
