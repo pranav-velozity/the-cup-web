@@ -772,3 +772,13 @@ body {
 .viewport.compact { border-radius: 16px; }
 .viewport.compact .vp-rail .bigyd { font-size: 32px; }
 .viewport.compact .vp-pinbtn { display: none; }
+
+/* ---- Drop 9: voice ---- */
+.cmic { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); cursor: pointer;
+  background: rgba(255,255,255,.85); font: inherit; font-size: 16px; flex: 0 0 auto; color: var(--ink); }
+.cmic.live { background: var(--saffron-grad); box-shadow: var(--saffron-sh), 0 0 0 0 rgba(245,189,37,.5);
+  animation: micbeat 1.4s ease-out infinite; color: #B4530A; }
+@keyframes micbeat { 0% { box-shadow: var(--saffron-sh), 0 0 0 0 rgba(245,189,37,.45); }
+  70% { box-shadow: var(--saffron-sh), 0 0 0 11px rgba(245,189,37,0); } 100% { box-shadow: var(--saffron-sh), 0 0 0 0 rgba(245,189,37,0); } }
+.cvoice { border: none; background: none; font: inherit; font-size: 15px; cursor: pointer; opacity: .45; padding: 2px; }
+.cvoice.on { opacity: 1; }
