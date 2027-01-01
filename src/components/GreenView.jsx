@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { greenGrid, greenDims, pinDims } from "../lib/green.js";
+import { yardsBetween } from "../lib/geo.js";
 import BookGreen from "./BookGreen.jsx";
 
 // The living green (3D, lazy-loaded) with the flat book view as fallback
@@ -19,6 +20,15 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
   const grid = useMemo(() => greenGrid(data), [data]);
   const dims = useMemo(() => greenDims(grid, approachDeg), [grid, approachDeg]);
   const pd = useMemo(() => (pin ? pinDims(grid, approachDeg, pin) : null), [grid, approachDeg, pin]);
+  // live distance from where you stand to the middle pulse — the same
+  // middle the beacons show, pulled through to a number
+  const midYds = useMemo(() => {
+    if (!position || !dims?.centerUV || !grid?.toLngLat) return null;
+    const ll = grid.toLngLat(dims.centerUV.u, dims.centerUV.v);
+    if (!ll) return null;
+    const y = yardsBetween(position, ll);
+    return y != null && y < 300 ? Math.round(y) : null;
+  }, [position, dims, grid]);
   const [ball, setBall] = useState(null);
   const [pin, setPin] = useState(null);
   const [placing, setPlacing] = useState("ball");
@@ -65,9 +75,11 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
             <span>{solved.aimOffDeg > 1 ? "aim left edge+" : solved.aimOffDeg < -1 ? "aim right edge+" : "aim at it"}</span>
             {!solved.holed && <span>brutal one — lag it</span>}
             {pd && <span>{pd.onYds} on · {pd.behindYds} behind the flag</span>}
+            {midYds != null && <span><b>{midYds}</b> to middle</span>}
           </>
         ) : (
           <span>
+            {midYds != null ? `${midYds} yds to the middle · ` : ""}
             {dims ? `${dims.depthYds} yd deep · ${dims.widthYds} yd at the widest` : ""}
             {pd ? ` · flag: ${pd.onYds} on, ${pd.behindYds} behind, ${pd.acrossYds} across` : ""}
             {dims || pd ? " — tap to drop your ball" : "Tap the green to drop your ball."}
