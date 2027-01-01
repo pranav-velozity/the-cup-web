@@ -289,5 +289,7 @@ export function pinDims(grid, approachDeg, pinUV) {
     acrossYds: Math.round((wHi - wLo) * 1.09361),                // width at the flag
     frontUV: toUV(sLo, wPin),
     backUV: toUV(sHi, wPin),
+    leftUV: toUV(sPin, wLo),
+    rightUV: toUV(sPin, wHi),
   };
 }

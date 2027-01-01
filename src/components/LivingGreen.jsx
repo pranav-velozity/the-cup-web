@@ -273,6 +273,12 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
         pArr[i * 3] = w.x; pArr[i * 3 + 1] = w.y; pArr[i * 3 + 2] = w.z;
       }
       pGeo.attributes.position.needsUpdate = true;
+      // beacons breathe: a slow sonar pulse
+      if (st.beacons) for (const bb of st.beacons) {
+        const ph = ((now / 1700) + bb.phase) % 1;
+        bb.ring.scale.setScalar(0.7 + ph * 1.7);
+        bb.ring.material.opacity = 0.6 * (1 - ph);
+      }
       // the rolling putt, on loop
       const s = st.solved;
       if (s && s.points.length > 1) {
@@ -313,64 +319,59 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grid]);
 
-  // ---- the green's shape: fairway-entry arrow + widest cross-section ----
+  // ---- landing beacons: pulsing rings + glowing numbers, no lines ----
   useEffect(() => {
     const w = world.current, st = stateRef.current;
     if (!w || !dims) return;
     const g = new THREE.Group();
-    // a measurement, not just a line: draped rule + end ticks + a number chip
-    const mkChip = (text) => {
+    const beacons = [];
+    const cl = (x) => Math.min(1.08, Math.max(-0.08, x));
+    const mkText = (text) => {
       const c = document.createElement("canvas");
-      c.width = 256; c.height = 112;
+      c.width = 320; c.height = 112;
       const x = c.getContext("2d");
-      x.fillStyle = "rgba(255,253,246,.96)";
-      x.strokeStyle = "#E7CD86"; x.lineWidth = 5;
-      x.beginPath(); x.roundRect(10, 14, 236, 84, 26); x.fill(); x.stroke();
-      x.fillStyle = "#221D13"; x.font = "700 48px system-ui, sans-serif";
+      x.font = "800 54px system-ui, sans-serif";
       x.textAlign = "center"; x.textBaseline = "middle";
-      x.fillText(text, 128, 58);
+      x.shadowColor = "rgba(255,255,255,.95)"; x.shadowBlur = 16;
+      x.fillStyle = "#221D13";
+      x.fillText(text, 160, 58); x.fillText(text, 160, 58);
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
         map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
-      sp.scale.set(2.5, 1.1, 1);
+      sp.scale.set(2.9, 1.0, 1);
       sp.renderOrder = 6;
       return sp;
     };
-    // measurements as quiet dot-trails, not drawn lines
-    const mkDots = (uvA, uvB, color, size, lift) => {
-      const a = st.toWorld(uvA.u, uvA.v, 0), b = st.toWorld(uvB.u, uvB.v, 0);
-      const n = Math.max(8, Math.round(a.distanceTo(b) / 0.75));
-      const arr = new Float32Array((n + 1) * 3);
-      for (let i = 0; i <= n; i++) {
-        const u = uvA.u + (uvB.u - uvA.u) * (i / n);
-        const v = uvA.v + (uvB.v - uvA.v) * (i / n);
-        const w2 = st.toWorld(u, v, lift);
-        arr[i * 3] = w2.x; arr[i * 3 + 1] = w2.y; arr[i * 3 + 2] = w2.z;
+    const mkBeacon = (uv, color, text, phase) => {
+      const pos = st.toWorld(cl(uv.u), cl(uv.v), 0.05);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.54, 36),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(pos);
+      ring.renderOrder = 4;
+      g.add(ring);
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false }));
+      dot.rotation.x = -Math.PI / 2;
+      dot.position.copy(pos);
+      dot.renderOrder = 5;
+      g.add(dot);
+      beacons.push({ ring, phase });
+      if (text) {
+        const sp = mkText(text);
+        sp.position.copy(pos).add(new THREE.Vector3(0, 0.95, 0));
+        g.add(sp);
       }
-      const geo2 = new THREE.BufferGeometry();
-      geo2.setAttribute("position", new THREE.BufferAttribute(arr, 3));
-      const dots = new THREE.Points(geo2, new THREE.PointsMaterial({
-        color, size, map: grainSprite(), transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.08 }));
-      dots.renderOrder = 4;
-      g.add(dots);
-      return [st.toWorld(uvA.u, uvA.v, lift), st.toWorld(uvB.u, uvB.v, lift)];
     };
-    const mkDim = (uvA, uvB, label) => {
-      const [A, B] = mkDots(uvA, uvB, 0xFFFDF6, 0.3, 0.06);
-      const chip = mkChip(label);
-      chip.position.copy(A.clone().lerp(B, 0.16).add(new THREE.Vector3(0, 1.1, 0)));
-      g.add(chip);
-    };
-    mkDim(dims.lineA, dims.lineB, `${dims.widthYds} yd`);   // widest cross-section
-    mkDim(dims.depthA, dims.depthB, `${dims.depthYds} yd`); // depth through the widest point
-    // the flag's own line: gold, front edge -> back edge through the pin
     if (pdims) {
-      const [F, K] = mkDots(pdims.frontUV, pdims.backUV, 0xF5BD25, 0.36, 0.07);
-      const cOn = mkChip(`${pdims.onYds} on`);
-      cOn.position.copy(F.clone().lerp(K, 0.18).add(new THREE.Vector3(0, 1.1, 0)));
-      g.add(cOn);
-      const cBk = mkChip(`${pdims.behindYds} back`);
-      cBk.position.copy(F.clone().lerp(K, 0.85).add(new THREE.Vector3(0, 1.1, 0)));
-      g.add(cBk);
+      mkBeacon(pdims.frontUV, 0xF5BD25, `${pdims.onYds} on`, 0);
+      mkBeacon(pdims.backUV, 0xF5BD25, `${pdims.behindYds} back`, 0.33);
+      if (pdims.leftUV) mkBeacon(pdims.leftUV, 0xF5BD25, null, 0.66);
+      if (pdims.rightUV) mkBeacon(pdims.rightUV, 0xF5BD25, `${pdims.acrossYds} wide`, 0.66);
+    } else {
+      mkBeacon(dims.depthA, 0xFFFDF6, null, 0);
+      mkBeacon(dims.depthB, 0xFFFDF6, `${dims.depthYds} deep`, 0);
+      mkBeacon(dims.lineA, 0xFFFDF6, null, 0.5);
+      mkBeacon(dims.lineB, 0xFFFDF6, `${dims.widthYds} wide`, 0.5);
     }
     // the walk-in: a gold arrow just off the front edge, pointing into the green
     const dirW = new THREE.Vector3(Math.sin(dims.approachRad), 0, -Math.cos(dims.approachRad));
@@ -381,12 +382,12 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     tail.position.y = -0.35;
     arrow.add(cone); arrow.add(tail);
     arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirW);
-    arrow.position.copy(st.toWorld(
-      Math.min(1.08, Math.max(-0.08, dims.entryUV.u)),
-      Math.min(1.08, Math.max(-0.08, dims.entryUV.v)), 0.35));
+    arrow.position.copy(st.toWorld(cl(dims.entryUV.u), cl(dims.entryUV.v), 0.35));
     g.add(arrow);
+    st.beacons = beacons;
     w.scene.add(g);
     return () => {
+      st.beacons = [];
       w.scene.remove(g);
       g.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
     };
