@@ -29,6 +29,7 @@ export default function Round() {
   const [groups, setGroups] = useState([]);
   const [shareTo, setShareTo] = useState({});
   const [posted, setPosted] = useState(null);   // post result
+  const [debrief, setDebrief] = useState(null); // the car-park moment
   const [view, setView] = useState("card");     // card | course
   const [pack, setPack] = useState(null);        // null=not loaded, "loading", false=failed, obj
   const [wind, setWind] = useState(null);
@@ -48,6 +49,9 @@ export default function Round() {
   const api = useApi();
   const nudgeBus = useRef(null);
   const nudged = useRef({});          // "trigger:hole" -> true
+  const statSkip = useRef({});        // "fw:3" -> skipped this hole
+  const [statRedo, setStatRedo] = useState(null);
+  const [, setStatTick] = useState(0);
   const fireNudgeRef = useRef(null);
 
   useEffect(() => {
@@ -247,8 +251,9 @@ export default function Round() {
     setRound((r) => ({ ...r, holes: optimistic }));
     playTap();
     try {
-      const up = await rounds.hole(round.id, sel + 1, next);
+      const up = await rounds.hole(round.id, sel + 1, { gross: next });
       setRound(up);
+      setStatRedo(null);
       if (next != null && par && next < par)
         fireNudge("score_react", { justScored: { hole: sel + 1, gross: next, par, label: next <= par - 2 ? "eagle or better" : "birdie" } });
     } catch (e) { setErr(e.message); }
@@ -267,6 +272,16 @@ export default function Round() {
       const res = await rounds.post(round.id, ids);
       setRound(res.round); setPosted(res); setSheetOpen(false);
       playConfirm();
+      // the car-park moment: cAddi closes the loop on today
+      try {
+        let persona = "needle";
+        try { persona = localStorage.getItem("toto-caddi-persona") || "needle"; } catch { /* fine */ }
+        rounds.debrief(round.id, persona).then((d) => {
+          if (!d?.headline) return;
+          setDebrief(d);
+          nudgeBus.current?.say?.(`${d.headline} ${d.one_thing || ""}`.trim(), null);
+        }).catch(() => {});
+      } catch { /* fine */ }
     } catch (e) { setErr(e.message); }
     setBusy(false);
   };
@@ -339,6 +354,7 @@ export default function Round() {
   // (effects above run before fireNudge exists on first render; the ref bridges)
   const fireNudge = (trigger, extra = {}, key = null) => {
     if (!editable || !round?.course_id) return;
+    try { if ((localStorage.getItem("toto-caddi-profile") || "advise") === "consult") return; } catch { /* fine */ }
     if (nudgeBus.current?.muted?.()) return;
     const k = key || `${trigger}:${sel + 1}`;
     if (nudged.current[k]) return;
@@ -484,38 +500,93 @@ export default function Round() {
             <p className="help" style={{ textAlign: "center", marginTop: 6 }}>
               − / + from par, or tap the number to take par. Tap it again to clear.
             </p>
-            {holes[sel] != null && (
-              <div className="puttrow">
-                <span className="muted" style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".08em" }}>PUTTS</span>
-                {[1, 2, 3, 4].map((n) => (
-                  <button key={n} className={`puttchip${(round.putts?.[sel] ?? null) === n ? " on" : ""}${n >= 3 ? " snake" : ""}`}
-                    onClick={async () => {
-                      const cur = round.putts?.[sel] ?? null;
-                      const next = cur === n ? null : n;
-                      try {
-                        setRound(await rounds.hole(round.id, sel + 1, holes[sel], next));
-                        playTap();
-                        if (next != null && next >= 3)
-                          fireNudge("score_react", { justScored: { hole: sel + 1, putts: next, label: "three putts or worse" } }, `snake:${sel + 1}`);
-                      }
-                      catch (e) { setErr(e.message); }
-                    }}>{n}{n === 4 ? "+" : ""}</button>
-                ))}
-              </div>
-            )}
+            {holes[sel] != null && (() => {
+              // thumb, thumb, thumb: one question at a time, then a quiet summary
+              const par = Number(sc?.par?.[sel]) || 4;
+              const gross = holes[sel];
+              const fw = round.fairways?.[sel] ?? null;
+              const pu = round.putts?.[sel] ?? null;
+              const pen = round.penalties?.[sel] ?? null;
+              const save = async (body, after) => {
+                try { setRound(await rounds.hole(round.id, sel + 1, { gross, ...body })); playTap(); after?.(); }
+                catch (e) { setErr(e.message); }
+              };
+              const extra = pu != null ? gross - pu - (par - 2) : 0;
+              const needPen = pu != null && pen === null && extra >= 2 && !statSkip.current[`pen:${sel}`];
+              const step = statRedo === sel ? (par !== 3 ? "drive" : "putts")
+                : par !== 3 && fw === null && !statSkip.current[`fw:${sel}`] ? "drive"
+                : pu === null && !statSkip.current[`pu:${sel}`] ? "putts"
+                : needPen ? "pen" : "done";
+              const skip = (k) => { statSkip.current[k] = true; setStatTick((t) => t + 1); };
+              if (step === "drive") return (
+                <div className="puttrow statflow">
+                  <span className="sf-q">Drive?</span>
+                  {[["left", "◀ Left"], ["hit", "Center"], ["right", "Right ▶"]].map(([v, lbl]) => (
+                    <button key={v} className={`puttchip sf-wide${fw === v ? " on" : ""}`}
+                      onClick={() => { setStatRedo(null); save({ fairway: v }); }}>{lbl}</button>
+                  ))}
+                  <button className="sf-skip" onClick={() => { setStatRedo(null); skip(`fw:${sel}`); }}>skip</button>
+                </div>
+              );
+              if (step === "putts") return (
+                <div className="puttrow statflow">
+                  <span className="sf-q">Putts?</span>
+                  {[0, 1, 2, 3, 4].map((n) => (
+                    <button key={n} className={`puttchip${pu === n ? " on" : ""}${n >= 3 ? " snake" : ""}`}
+                      onClick={() => save({ putts: n }, () => {
+                        if (n >= 3) fireNudge("score_react", { justScored: { hole: sel + 1, putts: n, label: "three putts or worse" } }, `snake:${sel + 1}`);
+                      })}>{n}{n === 4 ? "+" : ""}</button>
+                  ))}
+                  <button className="sf-skip" onClick={() => skip(`pu:${sel}`)}>skip</button>
+                </div>
+              );
+              if (step === "pen") return (
+                <div className="puttrow statflow">
+                  <span className="sf-q">Penalty in there?</span>
+                  <button className="puttchip sf-wide" onClick={() => save({ penalties: 0 })}>None</button>
+                  {[1, 2].map((n) => (
+                    <button key={n} className={`puttchip sf-wide snake${(extra >= 4 ? 2 : 1) === n ? " sug" : ""}`}
+                      onClick={() => save({ penalties: n })}>{n}{n === 2 ? "+" : ""}</button>
+                  ))}
+                </div>
+              );
+              const bits = [];
+              if (fw) bits.push(fw === "hit" ? "✓ fairway" : fw === "left" ? "◀ left" : "right ▶");
+              if (pu != null) bits.push(`${pu} putt${pu === 1 ? "" : "s"}`);
+              if (pen) bits.push(`${pen} pen`);
+              if (pu != null && gross - pu <= par - 2) bits.push("GIR");
+              return (
+                <button className="sf-sum" onClick={() => {
+                  delete statSkip.current[`fw:${sel}`]; delete statSkip.current[`pu:${sel}`]; delete statSkip.current[`pen:${sel}`];
+                  setStatRedo(sel);
+                }}>{bits.length ? bits.join(" · ") : "add drive & putts"}</button>
+              );
+            })()}
             <button className="btn grn" style={{ marginTop: 16 }} disabled={!round.holes_played}
               onClick={() => { setSheetOpen(true); }}>
               Finish & post round
             </button>
           </>
         ) : (
-          posted?.seasonResults?.length ? (
+          <>
+          {debrief && (
+            <div className="debrief">
+              <div className="db-head">{debrief.headline}</div>
+              {debrief.cost && <p className="db-cost">{debrief.cost}</p>}
+              {Array.isArray(debrief.goals) && debrief.goals.map((g, i) => (
+                <p key={i} className="db-goal"><b>{g.title}</b> — {g.note}</p>
+              ))}
+              {debrief.one_thing && <p className="db-one">Next round: {debrief.one_thing}</p>}
+            </div>
+          )}
+          {posted?.seasonResults?.length ? (
             <div className="ban ok" style={{ marginTop: 10 }}>
               Season match settled! Check the group board for the result.
             </div>
           ) : (
             <p className="help" style={{ textAlign: "center", marginTop: 10 }}>This round is posted — it's part of the record now.</p>
-          )
+          )}
+          </>
         )}
       </div>
 
