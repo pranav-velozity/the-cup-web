@@ -68,6 +68,8 @@ export default function Round() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const editable = !!round && !round.posted_at;
+
   const openCourse = () => {
     setView("course");
     if (pack === null && round?.course_id && round?.tee_name) {
@@ -181,7 +183,6 @@ export default function Round() {
 
   const sc = round?.scorecard;
   const holes = round?.holes || [];
-  const editable = round && !round.posted_at;
   const mine = round?.player_clerk_id !== undefined; // owner-only routes guarantee this
 
   const teeOff = async () => {
