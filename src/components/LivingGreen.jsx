@@ -362,36 +362,16 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
         g.add(sp);
       }
     };
-    const mkArc = (uvA, uvB, color) => {
-      const A = st.toWorld(cl(uvA.u), cl(uvA.v), 0.05);
-      const B = st.toWorld(cl(uvB.u), cl(uvB.v), 0.05);
-      const lift = Math.min(3.4, Math.max(1.2, A.distanceTo(B) * 0.24));
-      const pts = [];
-      for (let i = 0; i <= 32; i++) {
-        const t = i / 32;
-        const p2 = A.clone().lerp(B, t);
-        p2.y = A.y * (1 - t) + B.y * t + Math.sin(Math.PI * t) * lift;
-        pts.push(p2);
-      }
-      const arc = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.65 }));
-      arc.renderOrder = 4;
-      g.add(arc);
-    };
     if (pdims) {
-      mkArc(pdims.frontUV, pdims.backUV, 0xF5BD25);
-      if (pdims.leftUV && pdims.rightUV) mkArc(pdims.leftUV, pdims.rightUV, 0xF5BD25);
       mkBeacon(pdims.frontUV, 0xF5BD25, `${pdims.onYds} on`, 0);
       mkBeacon(pdims.backUV, 0xF5BD25, `${pdims.behindYds} back`, 0.33);
-      if (pdims.leftUV) mkBeacon(pdims.leftUV, 0xF5BD25, null, 0.66);
-      if (pdims.rightUV) mkBeacon(pdims.rightUV, 0xF5BD25, `${pdims.acrossYds} wide`, 0.66);
+      if (pdims.leftUV) mkBeacon(pdims.leftUV, 0xB9503C, null, 0.66);
+      if (pdims.rightUV) mkBeacon(pdims.rightUV, 0xB9503C, `${pdims.acrossYds} wide`, 0.66);
     } else {
-      mkArc(dims.depthA, dims.depthB, 0xFFFDF6);
-      mkArc(dims.lineA, dims.lineB, 0xFFFDF6);
       mkBeacon(dims.depthA, 0xFFFDF6, null, 0);
       mkBeacon(dims.depthB, 0xFFFDF6, `${dims.depthYds} deep`, 0);
-      mkBeacon(dims.lineA, 0xFFFDF6, null, 0.5);
-      mkBeacon(dims.lineB, 0xFFFDF6, `${dims.widthYds} wide`, 0.5);
+      mkBeacon(dims.lineA, 0xB9503C, null, 0.5);
+      mkBeacon(dims.lineB, 0xB9503C, `${dims.widthYds} wide`, 0.5);
     }
     // the walk-in: a gold arrow just off the front edge, pointing into the green
     const dirW = new THREE.Vector3(Math.sin(dims.approachRad), 0, -Math.cos(dims.approachRad));
