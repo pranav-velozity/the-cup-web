@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useRoundsApi, useGroupsApi, usePacksApi } from "../api.js";
 import CourseView from "../components/CourseView.jsx";
 import GreenView from "../components/GreenView.jsx";
-import { onGreen } from "../lib/green.js";
+import { onGreen, greenGrid, greenDims, pinDims } from "../lib/green.js";
 import CaddiShell from "../components/CaddiShell.jsx";
 import { windForHole, playsLike, bearingBetween } from "../lib/geo.js";
 import { yardsBetween } from "../lib/geo.js";
@@ -270,6 +270,26 @@ export default function Round() {
         if (p) ctx.playsLike = p.yards;
       }
       if (pins[sel + 1]) ctx.pin = pins[sel + 1];
+    }
+    const gd = greens[sel + 1];
+    if (gd && gd !== "loading" && gd.grid) {
+      try {
+        const gg = greenGrid(gd);
+        const t = packHole?.map?.points?.tee || packHole?.geometry?.tee;
+        const gc = packHole?.map?.points?.green?.center || packHole?.geometry?.green?.center;
+        const aDeg = t && gc ? bearingBetween(t, gc) : 0;
+        const dm = greenDims(gg, aDeg);
+        if (dm) ctx.green = { depthYds: dm.depthYds, widthYds: dm.widthYds };
+        const pp = pins[sel + 1];
+        if (pp) {
+          const [dep, side] = String(pp).split("-");
+          const puv = { v: dep === "front" ? 0.72 : dep === "back" ? 0.28 : 0.5,
+                        u: side === "left" ? 0.3 : side === "right" ? 0.7 : 0.5 };
+          const pd2 = pinDims(gg, aDeg, puv);
+          if (pd2) ctx.green = { ...ctx.green, flag: { yardsOfGreenBeforeFlag: pd2.onYds, yardsBehindFlag: pd2.behindYds, widthAtFlagYds: pd2.acrossYds } };
+        }
+        if (gd.slopeSummary) ctx.green = { ...ctx.green, slope: gd.slopeSummary };
+      } catch { /* the card still works */ }
     }
     return ctx;
   };

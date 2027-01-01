@@ -335,22 +335,27 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
       sp.renderOrder = 6;
       return sp;
     };
+    // measurements as quiet dot-trails, not drawn lines
+    const mkDots = (uvA, uvB, color, size, lift) => {
+      const a = st.toWorld(uvA.u, uvA.v, 0), b = st.toWorld(uvB.u, uvB.v, 0);
+      const n = Math.max(8, Math.round(a.distanceTo(b) / 0.75));
+      const arr = new Float32Array((n + 1) * 3);
+      for (let i = 0; i <= n; i++) {
+        const u = uvA.u + (uvB.u - uvA.u) * (i / n);
+        const v = uvA.v + (uvB.v - uvA.v) * (i / n);
+        const w2 = st.toWorld(u, v, lift);
+        arr[i * 3] = w2.x; arr[i * 3 + 1] = w2.y; arr[i * 3 + 2] = w2.z;
+      }
+      const geo2 = new THREE.BufferGeometry();
+      geo2.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+      const dots = new THREE.Points(geo2, new THREE.PointsMaterial({
+        color, size, map: grainSprite(), transparent: true, opacity: 0.95, depthWrite: false, alphaTest: 0.08 }));
+      dots.renderOrder = 4;
+      g.add(dots);
+      return [st.toWorld(uvA.u, uvA.v, lift), st.toWorld(uvB.u, uvB.v, lift)];
+    };
     const mkDim = (uvA, uvB, label) => {
-      const pts = [];
-      for (let i = 0; i <= 24; i++) {
-        const u = uvA.u + (uvB.u - uvA.u) * (i / 24);
-        const v = uvA.v + (uvB.v - uvA.v) * (i / 24);
-        pts.push(st.toWorld(u, v, 0.06));
-      }
-      const mat = new THREE.LineBasicMaterial({ color: 0x221D13, transparent: true, opacity: 0.6 });
-      g.add(Object.assign(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat), { renderOrder: 3 }));
-      const A = pts[0], B = pts[pts.length - 1];
-      const dir = B.clone().sub(A).setY(0).normalize();
-      const perp = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.6);
-      for (const E of [A, B]) {
-        const t1 = E.clone().add(perp), t2 = E.clone().sub(perp);
-        g.add(Object.assign(new THREE.Line(new THREE.BufferGeometry().setFromPoints([t1, t2]), mat.clone()), { renderOrder: 3 }));
-      }
+      const [A, B] = mkDots(uvA, uvB, 0xFFFDF6, 0.3, 0.06);
       const chip = mkChip(label);
       chip.position.copy(A.clone().lerp(B, 0.16).add(new THREE.Vector3(0, 1.1, 0)));
       g.add(chip);
@@ -359,21 +364,12 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     mkDim(dims.depthA, dims.depthB, `${dims.depthYds} yd`); // depth through the widest point
     // the flag's own line: gold, front edge -> back edge through the pin
     if (pdims) {
-      const gp = [];
-      for (let i = 0; i <= 24; i++) {
-        const u = pdims.frontUV.u + (pdims.backUV.u - pdims.frontUV.u) * (i / 24);
-        const v = pdims.frontUV.v + (pdims.backUV.v - pdims.frontUV.v) * (i / 24);
-        gp.push(st.toWorld(u, v, 0.07));
-      }
-      const gl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(gp),
-        new THREE.LineBasicMaterial({ color: 0xF5BD25, transparent: true, opacity: 0.85 }));
-      gl.renderOrder = 4;
-      g.add(gl);
+      const [F, K] = mkDots(pdims.frontUV, pdims.backUV, 0xF5BD25, 0.36, 0.07);
       const cOn = mkChip(`${pdims.onYds} on`);
-      cOn.position.copy(gp[0].clone().lerp(gp[gp.length - 1], 0.18).add(new THREE.Vector3(0, 1.1, 0)));
+      cOn.position.copy(F.clone().lerp(K, 0.18).add(new THREE.Vector3(0, 1.1, 0)));
       g.add(cOn);
       const cBk = mkChip(`${pdims.behindYds} back`);
-      cBk.position.copy(gp[0].clone().lerp(gp[gp.length - 1], 0.85).add(new THREE.Vector3(0, 1.1, 0)));
+      cBk.position.copy(F.clone().lerp(K, 0.85).add(new THREE.Vector3(0, 1.1, 0)));
       g.add(cBk);
     }
     // the walk-in: a gold arrow just off the front edge, pointing into the green
