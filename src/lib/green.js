@@ -187,3 +187,111 @@ export function fallField(grid, step = 3) {
   }
   return out;
 }
+
+// The green's shape, oriented to the approach: how deep it plays, how wide
+// it gets, where the widest cross-section sits, and where the fairway
+// enters. approachDeg is the compass bearing you walk in on.
+export function greenDims(grid, approachDeg) {
+  if (!grid) return null;
+  const b = (((Number(approachDeg) || 0) % 360) * Math.PI) / 180;
+  const d = { x: Math.sin(b), y: -Math.cos(b) };  // along the approach (x east, y south)
+  const p = { x: Math.cos(b), y: Math.sin(b) };   // across it
+  const sx = grid.cellM.x, sy = grid.cellM.y;
+  const pts = [];
+  let smin = Infinity, smax = -Infinity, wmin = Infinity, wmax = -Infinity, sSum = 0, wSum = 0;
+  for (let r = 0; r < grid.rows; r++)
+    for (let c = 0; c < grid.cols; c++) {
+      if (!grid.onGreenCell(r, c)) continue;
+      const mx = c * sx, my = r * sy;
+      const s = mx * d.x + my * d.y, w = mx * p.x + my * p.y;
+      pts.push({ s, w });
+      if (s < smin) smin = s;
+      if (s > smax) smax = s;
+      if (w < wmin) wmin = w;
+      if (w > wmax) wmax = w;
+      sSum += s; wSum += w;
+    }
+  if (!pts.length || smax - smin < 1) return null;
+  const BINS = 36, span = smax - smin;
+  const bins = Array.from({ length: BINS }, () => ({ lo: Infinity, hi: -Infinity, n: 0 }));
+  for (const q of pts) {
+    const i = Math.min(BINS - 1, Math.floor(((q.s - smin) / span) * BINS));
+    const bin = bins[i];
+    if (q.w < bin.lo) bin.lo = q.w;
+    if (q.w > bin.hi) bin.hi = q.w;
+    bin.n++;
+  }
+  let best = -1, bw = 0;
+  bins.forEach((bin, i) => {
+    if (bin.n > 2 && bin.hi - bin.lo > bw) { bw = bin.hi - bin.lo; best = i; }
+  });
+  if (best < 0) return null;
+  const spanX = sx * (grid.cols - 1), spanY = sy * (grid.rows - 1);
+  const toUV = (s, w) => ({ u: (d.x * s + p.x * w) / spanX, v: (d.y * s + p.y * w) / spanY });
+  const sStar = smin + ((best + 0.5) / BINS) * span;
+  // the depth chord runs front-to-back through the widest point, so the two
+  // measures cross exactly where the green is widest
+  const wStar = (bins[best].lo + bins[best].hi) / 2;
+  let sLo = Infinity, sHi = -Infinity;
+  for (const q of pts) {
+    if (Math.abs(q.w - wStar) <= Math.max(sx, sy)) {
+      if (q.s < sLo) sLo = q.s;
+      if (q.s > sHi) sHi = q.s;
+    }
+  }
+  if (!isFinite(sLo)) { sLo = smin; sHi = smax; }
+  // the fairway entry: the middle of the front edge, half a cell behind it
+  const front = pts.filter((q) => q.s < smin + Math.max(sx, sy) * 1.6);
+  const frontW = front.reduce((a, q) => a + q.w, 0) / (front.length || 1);
+  return {
+    depthYds: Math.round((sHi - sLo) * 1.09361),
+    widthYds: Math.round(bw * 1.09361),
+    lineA: toUV(sStar, bins[best].lo),
+    lineB: toUV(sStar, bins[best].hi),
+    entryUV: toUV(smin - 1.2, frontW),
+    centerUV: toUV(sSum / pts.length, wSum / pts.length),
+    depthA: toUV(sLo, wStar),
+    depthB: toUV(sHi, wStar),
+    approachRad: b,
+  };
+}
+
+// The flag's own numbers: green in front of and behind the pin along the
+// approach, and how wide the green is at the pin's section.
+export function pinDims(grid, approachDeg, pinUV) {
+  if (!grid || !pinUV) return null;
+  const b = (((Number(approachDeg) || 0) % 360) * Math.PI) / 180;
+  const d = { x: Math.sin(b), y: -Math.cos(b) };
+  const p = { x: Math.cos(b), y: Math.sin(b) };
+  const sx = grid.cellM.x, sy = grid.cellM.y;
+  const spanX = sx * (grid.cols - 1), spanY = sy * (grid.rows - 1);
+  const px2 = pinUV.u * spanX, py2 = pinUV.v * spanY;
+  const sPin = px2 * d.x + py2 * d.y, wPin = px2 * p.x + py2 * p.y;
+  const tol = Math.max(sx, sy);
+  let sLo = Infinity, sHi = -Infinity, wLo = Infinity, wHi = -Infinity;
+  for (let r = 0; r < grid.rows; r++)
+    for (let c = 0; c < grid.cols; c++) {
+      if (!grid.onGreenCell(r, c)) continue;
+      const mx = c * sx, my = r * sy;
+      const s = mx * d.x + my * d.y, w = mx * p.x + my * p.y;
+      if (Math.abs(w - wPin) <= tol) {
+        if (s < sLo) sLo = s;
+        if (s > sHi) sHi = s;
+      }
+      if (Math.abs(s - sPin) <= tol) {
+        if (w < wLo) wLo = w;
+        if (w > wHi) wHi = w;
+      }
+    }
+  if (!isFinite(sLo) || !isFinite(wLo)) return null;
+  const toUV = (s, w) => ({ u: (d.x * s + p.x * w) / spanX, v: (d.y * s + p.y * w) / spanY });
+  return {
+    onYds: Math.max(0, Math.round((sPin - sLo) * 1.09361)),      // green before the flag
+    behindYds: Math.max(0, Math.round((sHi - sPin) * 1.09361)),  // green past the flag
+    acrossYds: Math.round((wHi - wLo) * 1.09361),                // width at the flag
+    frontUV: toUV(sLo, wPin),
+    backUV: toUV(sHi, wPin),
+    leftUV: toUV(sPin, wLo),
+    rightUV: toUV(sPin, wHi),
+  };
+}

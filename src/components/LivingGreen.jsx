@@ -70,9 +70,11 @@ function bakeTexture(grid) {
   ctx.putImageData(img, 0, 0);
   // faint etched contours
   const interval = Math.max(3, Math.round((hmax - hmin) / 11));
-  ctx.strokeStyle = "rgba(10,28,16,.20)";
-  ctx.lineWidth = 1.2;
-  for (let Lv = hmin + interval; Lv < hmax; Lv += interval) {
+  let li = 0;
+  for (let Lv = hmin + interval; Lv < hmax; Lv += interval, li++) {
+    const major = li % 3 === 2;
+    ctx.strokeStyle = major ? "rgba(8,24,14,.45)" : "rgba(8,24,14,.3)";
+    ctx.lineWidth = major ? 2.6 : 1.7;
     ctx.beginPath();
     for (const s of contourSegments(grid, Lv)) {
       ctx.moveTo(s.x1 * W, s.y1 * H);
@@ -85,8 +87,10 @@ function bakeTexture(grid) {
   return tex;
 }
 
-export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, onSolve }) {
+export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, onSolve, fill, dims, pdims }) {
   const hostRef = useRef(null);
+  const fillRef = useRef(fill);
+  fillRef.current = fill;
   const world = useRef(null);   // three objects
   const stateRef = useRef({});  // mutable frame state
 
@@ -224,7 +228,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
 
     const size = () => {
       const w = host.clientWidth || 340;
-      const h = Math.round(w * 0.82);
+      const h = fillRef.current ? (host.clientHeight || Math.round(w * 0.82)) : Math.round(w * 0.82);
       renderer.setSize(w, h);
       cam.aspect = w / h;
       cam.updateProjectionMatrix();
@@ -269,6 +273,12 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
         pArr[i * 3] = w.x; pArr[i * 3 + 1] = w.y; pArr[i * 3 + 2] = w.z;
       }
       pGeo.attributes.position.needsUpdate = true;
+      // beacons breathe: a slow sonar pulse
+      if (st.beacons) for (const bb of st.beacons) {
+        const ph = ((now / 1700) + bb.phase) % 1;
+        bb.ring.scale.setScalar(0.7 + ph * 1.7);
+        bb.ring.material.opacity = 0.6 * (1 - ph);
+      }
       // the rolling putt, on loop
       const s = st.solved;
       if (s && s.points.length > 1) {
@@ -308,6 +318,81 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grid]);
+
+  // ---- landing beacons: pulsing rings + glowing numbers, no lines ----
+  useEffect(() => {
+    const w = world.current, st = stateRef.current;
+    if (!w || !dims) return;
+    const g = new THREE.Group();
+    const beacons = [];
+    const cl = (x) => Math.min(1.08, Math.max(-0.08, x));
+    const mkText = (text) => {
+      const c = document.createElement("canvas");
+      c.width = 320; c.height = 112;
+      const x = c.getContext("2d");
+      x.font = "800 54px system-ui, sans-serif";
+      x.textAlign = "center"; x.textBaseline = "middle";
+      x.shadowColor = "rgba(255,255,255,.95)"; x.shadowBlur = 16;
+      x.fillStyle = "#221D13";
+      x.fillText(text, 160, 58); x.fillText(text, 160, 58);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+      sp.scale.set(2.9, 1.0, 1);
+      sp.renderOrder = 6;
+      return sp;
+    };
+    const mkBeacon = (uv, color, text, phase) => {
+      const pos = st.toWorld(cl(uv.u), cl(uv.v), 0.05);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.54, 36),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(pos);
+      ring.renderOrder = 4;
+      g.add(ring);
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false }));
+      dot.rotation.x = -Math.PI / 2;
+      dot.position.copy(pos);
+      dot.renderOrder = 5;
+      g.add(dot);
+      beacons.push({ ring, phase });
+      if (text) {
+        const sp = mkText(text);
+        sp.position.copy(pos).add(new THREE.Vector3(0, 0.95, 0));
+        g.add(sp);
+      }
+    };
+    if (pdims) {
+      mkBeacon(pdims.frontUV, 0xB9503C, `${pdims.onYds} on`, 0);
+      mkBeacon(pdims.backUV, 0xB9503C, `${pdims.behindYds} back`, 0.33);
+      if (pdims.leftUV) mkBeacon(pdims.leftUV, 0xB9503C, null, 0.66);
+      if (pdims.rightUV) mkBeacon(pdims.rightUV, 0xB9503C, `${pdims.acrossYds} wide`, 0.66);
+    } else {
+      mkBeacon(dims.depthA, 0xB9503C, null, 0);
+      mkBeacon(dims.depthB, 0xB9503C, `${dims.depthYds} deep`, 0);
+      mkBeacon(dims.lineA, 0xB9503C, null, 0.5);
+      mkBeacon(dims.lineB, 0xB9503C, `${dims.widthYds} wide`, 0.5);
+    }
+    if (dims.centerUV) mkBeacon(dims.centerUV, 0xFFFDF6, "middle", 0.5);
+    // the walk-in: a gold arrow just off the front edge, pointing into the green
+    const dirW = new THREE.Vector3(Math.sin(dims.approachRad), 0, -Math.cos(dims.approachRad));
+    const arrow = new THREE.Group();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 10), new THREE.MeshBasicMaterial({ color: 0xF5BD25 }));
+    cone.position.y = 0.55;
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.0, 8), new THREE.MeshBasicMaterial({ color: 0xF5BD25 }));
+    tail.position.y = -0.35;
+    arrow.add(cone); arrow.add(tail);
+    arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirW);
+    arrow.position.copy(st.toWorld(cl(dims.entryUV.u), cl(dims.entryUV.v), 0.35));
+    g.add(arrow);
+    st.beacons = beacons;
+    w.scene.add(g);
+    return () => {
+      st.beacons = [];
+      w.scene.remove(g);
+      g.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    };
+  }, [dims, pdims, grid]);
 
   // ---- react to ball / pin / stimp: re-solve the putt ----
   useEffect(() => {

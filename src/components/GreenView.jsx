@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { greenGrid } from "../lib/green.js";
+import { greenGrid, greenDims, pinDims } from "../lib/green.js";
+import { yardsBetween } from "../lib/geo.js";
 import BookGreen from "./BookGreen.jsx";
 
 // The living green (3D, lazy-loaded) with the flat book view as fallback
@@ -15,13 +16,25 @@ const hasWebGL = (() => {
 
 const SPEEDS = [["Slow", 8.5], ["Medium", 10], ["Fast", 12]];
 
-export default function GreenView({ data, position, pinPos, holeNumber }) {
+export default function GreenView({ data, position, pinPos, holeNumber, approachDeg }) {
   const grid = useMemo(() => greenGrid(data), [data]);
+  const dims = useMemo(() => greenDims(grid, approachDeg), [grid, approachDeg]);
+  const pd = useMemo(() => (pin ? pinDims(grid, approachDeg, pin) : null), [grid, approachDeg, pin]);
+  // live distance from where you stand to the middle pulse — the same
+  // middle the beacons show, pulled through to a number
+  const midYds = useMemo(() => {
+    if (!position || !dims?.centerUV || !grid?.toLngLat) return null;
+    const ll = grid.toLngLat(dims.centerUV.u, dims.centerUV.v);
+    if (!ll) return null;
+    const y = yardsBetween(position, ll);
+    return y != null && y < 300 ? Math.round(y) : null;
+  }, [position, dims, grid]);
   const [ball, setBall] = useState(null);
   const [pin, setPin] = useState(null);
   const [placing, setPlacing] = useState("ball");
   const [stimp, setStimp] = useState(10);
   const [solved, setSolved] = useState(null);
+  const [fs, setFs] = useState(false);
 
   useEffect(() => {
     if (!grid || pin) return;
@@ -52,7 +65,8 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
   const distFt = solved ? Math.round(ftBetween(grid, ball, pin) * 10) / 10 : null;
 
   return (
-    <div className="greenwrap">
+    <div className={fs ? "greenfs" : "greenwrap"}>
+      {fs && <button className="gfs-x" onClick={() => setFs(false)}>✕</button>}
       <div className="greenread">
         {solved ? (
           <>
@@ -60,13 +74,20 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
             <span>{solved.breakFt >= 0.3 ? `${solved.breakFt} ft of break` : "dead straight"}</span>
             <span>{solved.aimOffDeg > 1 ? "aim left edge+" : solved.aimOffDeg < -1 ? "aim right edge+" : "aim at it"}</span>
             {!solved.holed && <span>brutal one — lag it</span>}
+            {pd && <span>{pd.onYds} on · {pd.behindYds} behind the flag</span>}
+            {midYds != null && <span><b>{midYds}</b> to middle</span>}
           </>
         ) : (
-          <span>Tap the green to drop your ball.</span>
+          <span>
+            {midYds != null ? `${midYds} yds to the middle · ` : ""}
+            {dims ? `${dims.depthYds} yd deep · ${dims.widthYds} yd at the widest` : ""}
+            {pd ? ` · flag: ${pd.onYds} on, ${pd.behindYds} behind, ${pd.acrossYds} across` : ""}
+            {dims || pd ? " — tap to drop your ball" : "Tap the green to drop your ball."}
+          </span>
         )}
       </div>
       <Suspense fallback={<div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>Building the green…</p></div>}>
-        <LivingGreen grid={grid} ball={ball} pin={pin} stimp={stimp} placing={placing} onPlace={onPlace} onSolve={onSolve} />
+        <LivingGreen grid={grid} ball={ball} pin={pin} stimp={stimp} placing={placing} onPlace={onPlace} onSolve={onSolve} fill={fs} dims={dims} pdims={pd} />
       </Suspense>
       <div className="greenlegend">
         {SPEEDS.map(([label, s]) => (
@@ -78,6 +99,10 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
           onClick={() => setPlacing(placing === "pin" ? "ball" : "pin")}>
           {placing === "pin" ? "Tap to set the pin" : "Move pin"}
         </button>
+        {!fs && (
+          <button className="honorbtn" style={{ padding: "4px 10px", fontSize: 11 }} aria-label="Full screen"
+            onClick={() => setFs(true)}>⤢</button>
+        )}
       </div>
       <div className="attr">Hole {holeNumber} green · drag to orbit · pinch to zoom · Data by GolfKit · lidar: USGS 3DEP</div>
     </div>

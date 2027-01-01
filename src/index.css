@@ -737,7 +737,7 @@ body {
 .cinput input:focus { outline: none; border-color: #E4CF8C; }
 
 /* ---- Drop 11: cAddi is the room — persistent dock + floating feed ---- */
-.cshell { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: column;
+.cshell { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: column;
   pointer-events: none; }
 .cshell > * { pointer-events: auto; }
 .pad.pad-dock { padding-bottom: 92px; }
@@ -758,6 +758,15 @@ body {
 .cdock input:focus { outline: none; border-color: #E4CF8C; }
 .cfeed-peek { width: 38px; height: 42px; flex: 0 0 auto; border: 1px solid #F0DFAE; border-radius: 14px;
   background: linear-gradient(180deg, #FFF8E2, #FBEFC8); color: var(--gold2); font-size: 15px; cursor: pointer; }
+
+/* full-screen living green */
+.greenfs { position: fixed; inset: 0; z-index: 80; background: var(--bg); display: flex; flex-direction: column;
+  padding: calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
+.greenfs .lg-host { flex: 1; min-height: 0; }
+.greenfs .lg-host canvas { width: 100%; height: 100%; }
+.gfs-x { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 14px; z-index: 2;
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--glass-brd);
+  background: rgba(255,255,255,.92); box-shadow: var(--glass-sh-sm); font-size: 15px; cursor: pointer; }
 .csend { width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer; font-size: 17px; font-weight: 800; color: var(--ink);
   background: var(--saffron-grad); box-shadow: var(--saffron-sh); flex: 0 0 auto; }
 .csend:disabled { opacity: .4; }
