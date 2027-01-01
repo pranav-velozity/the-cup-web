@@ -796,3 +796,19 @@ body {
 .draftcard p { margin: 1px 0; font-size: 12.5px; font-weight: 600; color: var(--gold2); }
 .draftcard .draftgo { display: block; margin-top: 8px; font-size: 12.5px; font-weight: 800; color: var(--ink); }
 .draftcard:active { transform: scale(.99); }
+/* ---- Drop 8: the green ---- */
+.greenwrap { margin-top: 10px; }
+.greencanvas { display: block; width: 100%; height: auto; border-radius: 18px; cursor: crosshair;
+  background: #DFEDE2; box-shadow: var(--glass-sh-sm); border: 1px solid var(--glass-brd); }
+.greenread { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 2px 4px 8px; }
+.greenread b { font-size: 22px; font-weight: 800; }
+.greenread span { font-size: 12px; font-weight: 700; color: var(--mut); }
+.greenlegend { display: flex; align-items: center; gap: 12px; padding: 8px 4px 0; font-size: 10.5px; font-weight: 700; color: var(--mut); }
+.greenlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.puttrow { display: flex; align-items: center; gap: 8px; justify-content: center; margin-top: 10px; }
+.puttchip { width: 40px; height: 36px; border-radius: 11px; border: 1.5px solid var(--line); background: #fff;
+  font: inherit; font-weight: 800; font-size: 13px; color: var(--mut); cursor: pointer; box-shadow: var(--glass-sh-dn); }
+.puttchip.on { border-color: var(--ink); color: var(--ink); background: #FBFAF6; }
+.puttchip.snake.on { border-color: #7A6840; background: #F4F1E8; color: #5C4F33; }
+.puttchip.mini { width: 30px; height: 28px; font-size: 11px; border-radius: 9px; }
+.puttmini { display: inline-flex; gap: 4px; margin-left: 6px; flex: 0 0 auto; }

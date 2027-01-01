@@ -9,6 +9,8 @@ import { T } from "../theme.js";
 import { courseHandicap, allocateStrokes } from "../lib/handicap.js";
 import { usePacksApi } from "../api.js";
 import CourseView from "../components/CourseView.jsx";
+import GreenView from "../components/GreenView.jsx";
+import { onGreen } from "../lib/green.js";
 import CaddiSheet from "../components/CaddiSheet.jsx";
 import { yardsBetween, windForHole, playsLike, bearingBetween } from "../lib/geo.js";
 import StrokeEntry from "./StrokeEntry.jsx";
@@ -32,6 +34,9 @@ export default function Entry() {
   const [pack, setPack] = useState(null);
   const [wind, setWind] = useState(null);
   const [pins, setPins] = useState({});
+  const [greens, setGreens] = useState({});
+  const [puttsLocal, setPuttsLocal] = useState({}); // "hole:entry" -> n
+  const arrivedOn = useRef({});
   const [pos, setPos] = useState(null);
   const [gpsState, setGpsState] = useState(null);
   const watchId = useRef(null);
@@ -145,6 +150,43 @@ export default function Entry() {
     try { await packs.markPin(sheet.courseId, sel + 1, p); } catch { /* best-effort */ }
   };
   const packHole = pack && pack !== "loading" ? pack.holes?.[sel] : null;
+
+  const loadGreen = (holeNo) => {
+    if (!sheet?.courseId || greens[holeNo] !== undefined) return;
+    setGreens((g) => ({ ...g, [holeNo]: "loading" }));
+    packs.green(sheet.courseId, holeNo)
+      .then((d) => setGreens((g) => ({ ...g, [holeNo]: d })))
+      .catch(() => setGreens((g) => ({ ...g, [holeNo]: false })));
+  };
+
+  useEffect(() => {
+    if (!pos || !packHole || view === "green") return;
+    const holeNo = packHole.number;
+    const gd = greens[holeNo];
+    if (gd && gd !== "loading" && gd.outline) {
+      if (onGreen(gd.outline, pos) && !arrivedOn.current[holeNo]) {
+        arrivedOn.current[holeNo] = true;
+        setView("green");
+      }
+      return;
+    }
+    const gc = packHole.map?.points?.green?.center || packHole.geometry?.green?.center;
+    if (gc && gd === undefined && yardsBetween(pos, gc) < 40) loadGreen(holeNo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos, packHole, greens, view]);
+
+  const setPutts = async (p, n) => {
+    const hole = sel + 1;
+    const key = `${hole}:${p.rosterEntryId}`;
+    const cur = puttsLocal[key] ?? p.putts?.[hole] ?? null;
+    const next = cur === n ? null : n;
+    setPuttsLocal((x) => ({ ...x, [key]: next }));
+    playTap();
+    const clientTs = new Date().toISOString();
+    await enqueue({ matchId, hole, rosterEntryId: p.rosterEntryId, gross: grossOf(p, hole), putts: next, clientTs });
+    setPending(await pendingCount());
+    if (navigator.onLine) trySync();
+  };
 
   const caddiContext = () => {
     const ctx = { mode: "tournament_match", hole: sel + 1 };
@@ -297,7 +339,17 @@ export default function Entry() {
           <div className="seg" style={{ margin: "8px 0 2px" }}>
             <button className={`segbtn${view === "card" ? " on" : ""}`} onClick={() => setView("card")}>Card</button>
             <button className={`segbtn${view === "course" ? " on" : ""}`} onClick={openCourse}>Course</button>
+            <button className={`segbtn${view === "green" ? " on" : ""}`} onClick={() => { openCourse(); setView("green"); loadGreen(sel + 1); }}>Green</button>
           </div>
+        )}
+        {view === "green" && (
+          greens[sel + 1] === "loading" || greens[sel + 1] === undefined ? (
+            <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>Reading the green…</p></div>
+          ) : greens[sel + 1] === false ? (
+            <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>No lidar for this green — the card still works.</p></div>
+          ) : (
+            <GreenView data={greens[sel + 1]} position={pos} pinPos={pins[sel + 1]} holeNumber={sel + 1} />
+          )
         )}
         {view === "course" && (
           pack === "loading" ? (
@@ -342,6 +394,17 @@ export default function Entry() {
                     </button>
                     <button className="gbtn" onClick={() => setGross(p, +1, g == null ? par + 1 : undefined)}
                       disabled={!editable || (g ?? 0) >= 20}>+</button>
+                    {g != null && (
+                      <span className="puttmini">
+                        {[1, 2, 3].map((n) => {
+                          const cur = puttsLocal[`${sel + 1}:${p.rosterEntryId}`] ?? p.putts?.[sel + 1] ?? null;
+                          return (
+                            <button key={n} className={`puttchip mini${cur === n ? " on" : ""}${n >= 3 ? " snake" : ""}`}
+                              onClick={() => setPutts(p, n)}>{n}{n === 3 ? "+" : ""}</button>
+                          );
+                        })}
+                      </span>
+                    )}
                   </div>
                 );
               })}

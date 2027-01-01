@@ -1,0 +1,131 @@
+// ============================================================
+//  Green math — everything computes client-side from the lidar
+//  height grid (heightsCm[row][col], GPS corners, green mask).
+//  Zero API per putt.
+// ============================================================
+
+// Build a sampler from the pack's grid.
+export function greenGrid(data) {
+  const g = data?.grid;
+  if (!g || !Array.isArray(g.heightsCm) || !g.cornersLngLat) return null;
+  const rows = g.heightsCm.length;
+  const cols = g.heightsCm[0]?.length || 0;
+  if (!rows || !cols) return null;
+  const c = g.cornersLngLat; // nw, ne, se, sw as [lng, lat]
+  const mask = Array.isArray(g.greenMask) ? g.greenMask : null;
+
+  // lat/lng -> fractional grid coords (u across columns, v down rows).
+  // The grid is a parallelogram spanned by the corners; invert bilinearly
+  // (affine is exact for lidar tiles, which are axis-aligned parallelograms).
+  const ax = c.nw[0], ay = c.nw[1];
+  const bx = c.ne[0] - ax, by = c.ne[1] - ay;   // u axis (columns)
+  const dx = c.sw[0] - ax, dy = c.sw[1] - ay;   // v axis (rows)
+  const det = bx * dy - by * dx;
+  const toUV = (lat, lng) => {
+    if (!det) return null;
+    const px = lng - ax, py = lat - ay;
+    return { u: (px * dy - py * dx) / det, v: (bx * py - by * px) / det };
+  };
+  const toLngLat = (u, v) => ({ longitude: ax + u * bx + v * dx, latitude: ay + u * by + v * dy });
+
+  const heightAtCell = (r, col) => {
+    const rr = Math.min(rows - 1, Math.max(0, r));
+    const cc = Math.min(cols - 1, Math.max(0, col));
+    const h = g.heightsCm[rr][cc];
+    return Number.isFinite(Number(h)) ? Number(h) : null;
+  };
+  const onGreenCell = (r, col) =>
+    !mask ? true : (mask[Math.min(rows - 1, Math.max(0, r))]?.[Math.min(cols - 1, Math.max(0, col))] === "1");
+
+  // Bilinear height at fractional grid coords (cm).
+  const heightAtUV = (u, v) => {
+    const x = u * (cols - 1), y = v * (rows - 1);
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    const fx = x - x0, fy = y - y0;
+    const h00 = heightAtCell(y0, x0), h10 = heightAtCell(y0, x0 + 1);
+    const h01 = heightAtCell(y0 + 1, x0), h11 = heightAtCell(y0 + 1, x0 + 1);
+    if ([h00, h10, h01, h11].some((h) => h == null)) return h00 ?? h10 ?? h01 ?? h11;
+    return h00 * (1 - fx) * (1 - fy) + h10 * fx * (1 - fy) + h01 * (1 - fx) * fy + h11 * fx * fy;
+  };
+
+  const cellM = { x: Number(g.cellSizeM?.east) || 0.75, y: Number(g.cellSizeM?.north) || 0.75 };
+  return { rows, cols, toUV, toLngLat, heightAtCell, heightAtUV, onGreenCell, cellM,
+           outline: data.outline, reliefFt: Number(data.reliefOnGreenFt) || null,
+           slopeSummary: data.slopeSummary || null };
+}
+
+// Is a GPS fix on (or within ~buffer of) the green outline?
+export function onGreen(outline, pos, bufferDeg = 0.00004) {
+  const ring = outline?.coordinates?.[0];
+  if (!Array.isArray(ring) || !pos) return false;
+  const x = pos.longitude, y = pos.latitude;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  if (inside) return true;
+  // near-miss buffer: GPS wobbles a few metres
+  return ring.some(([lx, ly]) => Math.abs(lx - x) < bufferDeg * 1.3 && Math.abs(ly - y) < bufferDeg);
+}
+
+// Read a putt: ball -> pin in grid space. Returns distances, grade, and the
+// polyline (grid-fraction points) bent by cross-slope — a read, not physics.
+export function readPutt(grid, ball, pin) {
+  if (!grid || !ball || !pin) return null;
+  const a = grid.toUV(ball.latitude, ball.longitude);
+  const b = grid.toUV(pin.latitude, pin.longitude);
+  if (!a || !b) return null;
+  const N = 24;
+  const hm = (uv) => grid.heightAtUV(Math.min(1, Math.max(0, uv.u)), Math.min(1, Math.max(0, uv.v)));
+  const h0 = hm(a), h1 = hm(b);
+  if (h0 == null || h1 == null) return null;
+
+  // metres per unit of u/v
+  const spanXm = grid.cellM.x * (grid.cols - 1);
+  const spanYm = grid.cellM.y * (grid.rows - 1);
+  const du = b.u - a.u, dv = b.v - a.v;
+  const distM = Math.hypot(du * spanXm, dv * spanYm);
+  if (!distM) return null;
+
+  // unit vectors along/perpendicular to the putt, in uv space scaled to metres
+  const alongM = { x: (du * spanXm) / distM, y: (dv * spanYm) / distM };
+  const perpM = { x: -alongM.y, y: alongM.x };
+
+  const pts = [];
+  let bend = 0, maxSide = 0, side = 0;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const u = a.u + du * t, v = a.v + dv * t;
+    // sample heights a metre either side of the line to get cross-slope
+    const offU = (perpM.x * 1) / spanXm, offV = (perpM.y * 1) / spanYm;
+    const hL = hm({ u: u - offU, v: v - offV });
+    const hR = hm({ u: u + offU, v: v + offV });
+    const hC = hm({ u, v });
+    const sideSlope = hL != null && hR != null ? (hL - hR) / 2 / 100 : 0; // m per m, + = high side left
+    side = sideSlope;
+    maxSide = Math.abs(sideSlope) > Math.abs(maxSide) ? sideSlope : maxSide;
+    // accumulate a visual bend toward the low side (scaled for readability)
+    if (i > 0) bend += sideSlope * (distM / N) * 2.2;
+    const ahead = hm({ u: u + (alongM.x * 0.5) / spanXm, v: v + (alongM.y * 0.5) / spanYm });
+    const gradeAlong = ahead != null && hC != null ? (ahead - hC) / 0.5 / 100 : 0; // + = uphill toward pin
+    pts.push({ u, v, bendM: bend, gradeAlong });
+  }
+  // re-express bend as offset uv; fade it to zero at the cup
+  const points = pts.map((p, i) => {
+    const fade = 1 - (i / N) * (i / N);
+    const off = p.bendM * fade;
+    return { u: p.u + (perpM.x * off) / spanXm, v: p.v + (perpM.y * off) / spanYm, gradeAlong: p.gradeAlong };
+  });
+
+  const distFt = distM * 3.28084;
+  const dH = (h1 - h0) / 100; // m
+  return {
+    distanceFt: Math.round(distFt * 10) / 10,
+    elevationChangeFt: Math.round(dH * 3.28084 * 10) / 10,
+    gradePercent: Math.round((dH / distM) * 1000) / 10,
+    slope: dH > 0.03 ? "uphill" : dH < -0.03 ? "downhill" : "flat",
+    breaks: maxSide > 0.005 ? "left" : maxSide < -0.005 ? "right" : "straight",
+    points,
+  };
+}

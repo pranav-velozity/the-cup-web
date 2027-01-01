@@ -63,8 +63,8 @@ export function useRoundsApi() {
     start: (body) => api(`/api/rounds`, { method: "POST", body: JSON.stringify(body) }),
     mine: () => api(`/api/rounds`),
     get: (id) => api(`/api/rounds/${id}`),
-    hole: (id, hole, gross) =>
-      api(`/api/rounds/${id}/holes/${hole}`, { method: "PUT", body: JSON.stringify({ gross }) }),
+    hole: (id, hole, gross, putts) =>
+      api(`/api/rounds/${id}/holes/${hole}`, { method: "PUT", body: JSON.stringify(putts === undefined ? { gross } : { gross, putts }) }),
     post: (id, groupIds) =>
       api(`/api/rounds/${id}/post`, { method: "POST", body: JSON.stringify({ groupIds }) }),
     remove: (id) => api(`/api/rounds/${id}`, { method: "DELETE" }),
@@ -95,6 +95,7 @@ export function usePacksApi() {
       api(`/api/packs/${courseId}/pack?tee=${encodeURIComponent(tee)}${gender ? `&gender=${gender}` : ""}`),
     wind: (courseId) => api(`/api/packs/${courseId}/wind`),
     pins: (courseId) => api(`/api/packs/${courseId}/pins`),
+    green: (courseId, hole) => api(`/api/packs/${courseId}/green/${hole}`),
     markPin: (courseId, hole, pos, name) =>
       api(`/api/packs/${courseId}/pins`, { method: "POST", body: JSON.stringify({ hole, pos, name }) }),
   };
