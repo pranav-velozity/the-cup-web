@@ -13,6 +13,7 @@ const posLabel = (p) => (p || "").replace("-", " ");
 // with a distance. All math is local; GPS optional (falls back to the tee).
 export default function CourseView({ hole, wind, pin, onMarkPin, position, markerName, gpsState, compact, onHazTap }) {
   const [tag, setTag] = useState(null);         // { x, y, yds } tap answer
+  const [fs, setFs] = useState(false);
   const [gridOpen, setGridOpen] = useState(false);
   const imgRef = useRef(null);
   const tagTimer = useRef(null);
@@ -97,7 +98,11 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
   );
 
   return (
-    <>
+    <div className={fs ? "greenfs coursefs" : "vp-wrap"}>
+      {fs && <button className="gfs-x" onClick={() => setFs(false)}>✕</button>}
+      {!fs && !compact && (
+        <button className="gfs-x vp-expand" aria-label="Full screen" onClick={() => setFs(true)}>⤢</button>
+      )}
       <div className={`viewport${compact ? " compact" : ""}`}>
         <div className="vp-scene">
           <div className="vp-zoom" style={zoom ? { transform: `scale(${zoom.s}) translate(-${zoom.x0pct}%, -${zoom.y0pct}%)` } : undefined}>
@@ -161,6 +166,6 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
           {markerName && <div className="help" style={{ textAlign: "center", marginTop: 4 }}>Shared with everyone on this course today.</div>}
         </div>
       )}
-    </>
+    </div>
   );
 }

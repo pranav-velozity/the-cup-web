@@ -134,6 +134,12 @@ export default function Home() {
   const { user } = useUser();
   const { go } = useNav();
   const [items, setItems] = useState(null);   // unified "Your golf" list
+  const [gstats, setGstats] = useState(null);  // "Your game" tiles
+  const askRef = useRef(null);
+  useEffect(() => {
+    rounds.stats().then((r) => setGstats(r?.stats || null)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [mineIds, setMineIds] = useState(new Set());
   const [snd, setSnd] = useState(soundOn());
   const [ask, setAsk] = useState("");
@@ -251,6 +257,55 @@ export default function Home() {
       <div className="pad" ref={padRef}>
         <InstallPrompt />
 
+        {/* cAddi opens the conversation */}
+        <div className="homecline"><span className="homecline-name"><Wordmark size={11} /></span> {daypart}, {first}.{recent ? ` ${recent.name} is live —` : ""} what are we playing?</div>
+
+      {/* the concierge dock — talk or type, thumb height */}
+      <div className="homedock docktop">
+        <div className="homechips" style={{ marginTop: 0, marginBottom: 8 }}>
+          <button className="honorbtn" onClick={() => go("round")}>⛳ Quick round</button>
+          <button className="honorbtn" onClick={() => go("create")}>🏆 Tournament</button>
+          <button className="honorbtn" onClick={() => go("join")}>Join a code</button>
+          {status.voice && (
+            <button className="cvoice" style={{ marginLeft: "auto" }} onClick={() => { primeAudio(); setVoiceOn(!voiceOn); if (voiceOn) autoLoop.current = false; }}>
+              {voiceOn ? "\uD83D\uDD0A" : "\uD83D\uDD07"}
+            </button>
+          )}
+        </div>
+        <div className="caddibar" style={{ marginTop: 0 }}>
+          {srSupported && status.configured && (
+            <button className={`cmic${listening ? " live" : ""}`} style={{ width: 38, height: 38, fontSize: 14 }}
+              aria-label="Talk to cAddi" onClick={() => (listening ? stopListening() : listen())}>
+              {listening ? "●" : "\uD83C\uDF99"}
+            </button>
+          )}
+          <input ref={askRef} placeholder={listening ? "Listening…" : "Tell cAddi — a round, a tournament, a code…"}
+            value={ask} enterKeyHint="go" onChange={(e) => setAsk(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { autoLoop.current = false; primeAudio(); send(); } }} />
+          <button className="csend" style={{ width: 38, height: 38 }}
+            onClick={() => { autoLoop.current = false; primeAudio(); send(); }} disabled={askBusy || !ask.trim()}>↑</button>
+        </div>
+      </div>
+
+
+
+
+        {convo.length > 0 && (
+          <div className="homeconvo">
+            {convo.map((m, i) => (
+              <div key={i}>
+                <div className={`bub ${m.role === "user" ? "me" : "c"}`}>{m.content}</div>
+                {m.action && draftCard(m.action)}
+              </div>
+            ))}
+            {askBusy && <div className="bub c thinking">…</div>}
+          </div>
+        )}
+
+
+        {/* one list to rule them all */}
+
+        <div className="lab" style={{ marginTop: 18 }}>Your golf</div>
         {/* one smart hero: the live thing, else a quick round */}
         {recent ? (
           <button className="continuecard" onClick={() => go("board", { code: recent.code })}>
@@ -272,16 +327,12 @@ export default function Home() {
           </button>
         )}
 
-        {/* cAddi opens the conversation */}
-        <div className="homecline"><span className="homecline-name"><Wordmark size={11} /></span> {daypart}, {first}.{recent ? ` ${recent.name} is live —` : ""} what are we playing?</div>
 
-        {/* one list to rule them all */}
-        <div className="lab" style={{ marginTop: 20 }}>Your golf</div>
         {items === null ? <Spinner /> :
           items.length === 0 ? (
             <p className="muted" style={{ fontSize: 13 }}>Nothing yet — tee something up above.</p>
           ) : (
-            items.map((it) =>
+            items.slice(0, 2).map((it) =>
               it.kind === "tournament" ? (
                 <TournamentRow key={it.id} t={it} sub={it.sub} onOpen={it.open}
                   onDelete={mineIds.has(it.t.id) ? () => del(it.t) : null} />
@@ -296,51 +347,51 @@ export default function Home() {
               ))
           )}
 
-        {convo.length > 0 && (
-          <div className="homeconvo">
-            {convo.map((m, i) => (
-              <div key={i}>
-                <div className={`bub ${m.role === "user" ? "me" : "c"}`}>{m.content}</div>
-                {m.action && draftCard(m.action)}
+        {(() => {
+          const g = gstats;
+          const fw = g?.fairways;
+          const missBias = fw ? (fw.missRight > fw.missLeft ? "right" : fw.missLeft > fw.missRight ? "left" : null) : null;
+          const leak = g?.vsParByParType
+            ? Object.entries({ "par 3s": g.vsParByParType.par3, "par 4s": g.vsParByParType.par4, "par 5s": g.vsParByParType.par5 })
+                .filter(([, v]) => v != null).sort((a, b) => b[1] - a[1])[0] : null;
+          const tiles = [
+            { k: "putt", ic: "⛳", l: "Putting", v: g?.putting ? g.putting.avgPerHole : "—",
+              sub: g?.putting ? `${g.putting.threePutts} three-putts` : "track putts to unlock",
+              q: "Look at my putting numbers — how do I cut out the three-putts?" },
+            { k: "drive", ic: "🎯", l: "Fairways", v: fw ? `${fw.hitPercent}%` : "—",
+              sub: fw ? (missBias ? `miss is ${missBias}` : "no miss bias") : "tap FW each hole to unlock",
+              q: missBias ? `My miss is ${missBias} off the tee — what should I work on?` : "How do I hit more fairways?" },
+            { k: "leak", ic: "📈", l: "Biggest leak", v: leak ? `+${leak[1]}` : "—",
+              sub: leak ? `on ${leak[0]}` : "post rounds to unlock",
+              q: leak ? `I lose ${leak[1]} a hole on ${leak[0]} — how do I fix that?` : "Where am I losing the most shots?" },
+            { k: "trouble", ic: "🧯", l: "Damage", v: g ? (g.doublesPerRound ?? "—") : "—",
+              sub: g ? `doubles/round · ${g.penaltiesPerRound ?? 0} pen` : "post rounds to unlock",
+              q: "How do I stop making doubles?" },
+          ];
+          return (
+            <>
+              <div className="lab" style={{ marginTop: 22 }}>Your game</div>
+              <div className="gametiles">
+                {tiles.map((t) => (
+                  <button key={t.k} className="gtile" onClick={() => { setAsk(t.q); askRef.current?.focus(); }}>
+                    <span className="gt-ic">{t.ic}</span>
+                    <b>{t.v}</b>
+                    <span className="gt-lab">{t.l}</span>
+                    <span className="gt-sub">{t.sub}</span>
+                  </button>
+                ))}
               </div>
-            ))}
-            {askBusy && <div className="bub c thinking">…</div>}
-          </div>
-        )}
+            </>
+          );
+        })()}
 
         <InstallButton />
 
         <div style={{ textAlign: "center", marginTop: 28, marginBottom: 4 }}>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v5.0</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v5.1</div>
         </div>
       </div>
 
-      {/* the concierge dock — talk or type, thumb height */}
-      <div className="homedock">
-        <div className="homechips" style={{ marginTop: 0, marginBottom: 8 }}>
-          <button className="honorbtn" onClick={() => go("round")}>⛳ Quick round</button>
-          <button className="honorbtn" onClick={() => go("create")}>🏆 Tournament</button>
-          <button className="honorbtn" onClick={() => go("join")}>Join a code</button>
-          {status.voice && (
-            <button className="cvoice" style={{ marginLeft: "auto" }} onClick={() => { primeAudio(); setVoiceOn(!voiceOn); if (voiceOn) autoLoop.current = false; }}>
-              {voiceOn ? "\uD83D\uDD0A" : "\uD83D\uDD07"}
-            </button>
-          )}
-        </div>
-        <div className="caddibar" style={{ marginTop: 0 }}>
-          {srSupported && status.configured && (
-            <button className={`cmic${listening ? " live" : ""}`} style={{ width: 38, height: 38, fontSize: 14 }}
-              aria-label="Talk to cAddi" onClick={() => (listening ? stopListening() : listen())}>
-              {listening ? "●" : "\uD83C\uDF99"}
-            </button>
-          )}
-          <input placeholder={listening ? "Listening…" : "Tell cAddi — a round, a tournament, a code…"}
-            value={ask} enterKeyHint="go" onChange={(e) => setAsk(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { autoLoop.current = false; primeAudio(); send(); } }} />
-          <button className="csend" style={{ width: 38, height: 38 }}
-            onClick={() => { autoLoop.current = false; primeAudio(); send(); }} disabled={askBusy || !ask.trim()}>↑</button>
-        </div>
-      </div>
     </div>
   );
 }

@@ -247,7 +247,7 @@ export default function Round() {
     setRound((r) => ({ ...r, holes: optimistic }));
     playTap();
     try {
-      const up = await rounds.hole(round.id, sel + 1, next);
+      const up = await rounds.hole(round.id, sel + 1, { gross: next });
       setRound(up);
       if (next != null && par && next < par)
         fireNudge("score_react", { justScored: { hole: sel + 1, gross: next, par, label: next <= par - 2 ? "eagle or better" : "birdie" } });
@@ -339,6 +339,7 @@ export default function Round() {
   // (effects above run before fireNudge exists on first render; the ref bridges)
   const fireNudge = (trigger, extra = {}, key = null) => {
     if (!editable || !round?.course_id) return;
+    try { if ((localStorage.getItem("toto-caddi-profile") || "advise") === "consult") return; } catch { /* fine */ }
     if (nudgeBus.current?.muted?.()) return;
     const k = key || `${trigger}:${sel + 1}`;
     if (nudged.current[k]) return;
@@ -493,13 +494,37 @@ export default function Round() {
                       const cur = round.putts?.[sel] ?? null;
                       const next = cur === n ? null : n;
                       try {
-                        setRound(await rounds.hole(round.id, sel + 1, holes[sel], next));
+                        setRound(await rounds.hole(round.id, sel + 1, { gross: holes[sel], putts: next }));
                         playTap();
                         if (next != null && next >= 3)
                           fireNudge("score_react", { justScored: { hole: sel + 1, putts: next, label: "three putts or worse" } }, `snake:${sel + 1}`);
                       }
                       catch (e) { setErr(e.message); }
                     }}>{n}{n === 4 ? "+" : ""}</button>
+                ))}
+              </div>
+            )}
+            {holes[sel] != null && (
+              <div className="puttrow statrow">
+                {Number(sc?.par?.[sel]) !== 3 && (<>
+                  <span className="muted" style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".08em" }}>FW</span>
+                  {[["left", "◀"], ["hit", "✓"], ["right", "▶"]].map(([v, lbl]) => (
+                    <button key={v} className={`puttchip${(round.fairways?.[sel] ?? null) === v ? " on" : ""}`}
+                      onClick={async () => {
+                        const next = (round.fairways?.[sel] ?? null) === v ? null : v;
+                        try { setRound(await rounds.hole(round.id, sel + 1, { gross: holes[sel], fairway: next })); playTap(); }
+                        catch (e) { setErr(e.message); }
+                      }}>{lbl}</button>
+                  ))}
+                </>)}
+                <span className="muted" style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".08em", marginLeft: Number(sc?.par?.[sel]) !== 3 ? 8 : 0 }}>PEN</span>
+                {[1, 2].map((n) => (
+                  <button key={n} className={`puttchip${(round.penalties?.[sel] ?? null) === n ? " on snake" : ""}`}
+                    onClick={async () => {
+                      const next = (round.penalties?.[sel] ?? null) === n ? null : n;
+                      try { setRound(await rounds.hole(round.id, sel + 1, { gross: holes[sel], penalties: next })); playTap(); }
+                      catch (e) { setErr(e.message); }
+                    }}>{n}{n === 2 ? "+" : ""}</button>
                 ))}
               </div>
             )}

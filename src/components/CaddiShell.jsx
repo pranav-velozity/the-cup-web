@@ -14,6 +14,13 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
   const [persona, setPersona] = useState(() => {
     try { return localStorage.getItem(PERSONA_KEY) || "needle"; } catch { return "needle"; }
   });
+  const [profile, setProfile] = useState(() => {
+    try { return localStorage.getItem("toto-caddi-profile") || "advise"; } catch { return "advise"; }
+  });
+  const setProfileSafe = (v) => {
+    setProfile(v);
+    try { localStorage.setItem("toto-caddi-profile", v); } catch { /* fine */ }
+  };
   const [msgs, setMsgs] = useState([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -119,6 +126,10 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
             <div className="cpersona">
               <button className={`cpill${persona === "classic" ? " on" : ""}`} onClick={() => setPersonaSafe("classic")}>Serious</button>
               <button className={`cpill${persona === "needle" ? " on" : ""}`} onClick={() => setPersonaSafe("needle")}>Sarcastic</button>
+            </div>
+            <div className="cpersona">
+              <button className={`cpill${profile === "consult" ? " on" : ""}`} title="cAddi waits for your question" onClick={() => setProfileSafe("consult")}>Consult</button>
+              <button className={`cpill${profile === "advise" ? " on" : ""}`} title="cAddi calls the shot unprompted" onClick={() => setProfileSafe("advise")}>Advise</button>
             </div>
             <button className="csheet-x" onClick={() => { setOpenFeed(false); autoLoop.current = false; }}>⌄</button>
           </div>

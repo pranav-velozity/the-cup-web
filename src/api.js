@@ -63,8 +63,8 @@ export function useRoundsApi() {
     start: (body) => api(`/api/rounds`, { method: "POST", body: JSON.stringify(body) }),
     mine: () => api(`/api/rounds`),
     get: (id) => api(`/api/rounds/${id}`),
-    hole: (id, hole, gross, putts) =>
-      api(`/api/rounds/${id}/holes/${hole}`, { method: "PUT", body: JSON.stringify(putts === undefined ? { gross } : { gross, putts }) }),
+    hole: (id, hole, body) =>
+      api(`/api/rounds/${id}/holes/${hole}`, { method: "PUT", body: JSON.stringify(body) }),
     post: (id, groupIds) =>
       api(`/api/rounds/${id}/post`, { method: "POST", body: JSON.stringify({ groupIds }) }),
     remove: (id) => api(`/api/rounds/${id}`, { method: "DELETE" }),
