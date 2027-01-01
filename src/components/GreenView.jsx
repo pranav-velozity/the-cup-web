@@ -22,6 +22,7 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
   const [placing, setPlacing] = useState("ball");
   const [stimp, setStimp] = useState(10);
   const [solved, setSolved] = useState(null);
+  const [fs, setFs] = useState(false);
 
   useEffect(() => {
     if (!grid || pin) return;
@@ -52,7 +53,8 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
   const distFt = solved ? Math.round(ftBetween(grid, ball, pin) * 10) / 10 : null;
 
   return (
-    <div className="greenwrap">
+    <div className={fs ? "greenfs" : "greenwrap"}>
+      {fs && <button className="gfs-x" onClick={() => setFs(false)}>✕</button>}
       <div className="greenread">
         {solved ? (
           <>
@@ -66,7 +68,7 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
         )}
       </div>
       <Suspense fallback={<div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>Building the green…</p></div>}>
-        <LivingGreen grid={grid} ball={ball} pin={pin} stimp={stimp} placing={placing} onPlace={onPlace} onSolve={onSolve} />
+        <LivingGreen grid={grid} ball={ball} pin={pin} stimp={stimp} placing={placing} onPlace={onPlace} onSolve={onSolve} fill={fs} />
       </Suspense>
       <div className="greenlegend">
         {SPEEDS.map(([label, s]) => (
@@ -78,6 +80,10 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
           onClick={() => setPlacing(placing === "pin" ? "ball" : "pin")}>
           {placing === "pin" ? "Tap to set the pin" : "Move pin"}
         </button>
+        {!fs && (
+          <button className="honorbtn" style={{ padding: "4px 10px", fontSize: 11 }} aria-label="Full screen"
+            onClick={() => setFs(true)}>⤢</button>
+        )}
       </div>
       <div className="attr">Hole {holeNumber} green · drag to orbit · pinch to zoom · Data by GolfKit · lidar: USGS 3DEP</div>
     </div>
