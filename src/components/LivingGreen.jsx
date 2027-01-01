@@ -147,7 +147,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     for (let i = 0; i < N; i++) puv.push({ u: Math.random(), v: Math.random(), life: Math.random() * 200 });
     pGeo.setAttribute("position", new THREE.BufferAttribute(pArr, 3));
     const grains = new THREE.Points(pGeo, new THREE.PointsMaterial({
-      color: 0xF6FBEF, size: 0.34, map: grainSprite(), transparent: true, opacity: 0.8, depthWrite: false, alphaTest: 0.08,
+      color: 0x2E5A68, size: 0.34, map: grainSprite(), transparent: true, opacity: 0.55, depthWrite: false, alphaTest: 0.08,
     }));
     grains.renderOrder = 3;
     scene.add(grains);
@@ -249,11 +249,21 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
         const gx = (grid.heightAtUV(Math.min(1, g.u + e), g.v) - grid.heightAtUV(Math.max(0, g.u - e), g.v));
         const gy = (grid.heightAtUV(g.u, Math.min(1, g.v + e)) - grid.heightAtUV(g.u, Math.max(0, g.v - e)));
         const mag = Math.hypot(gx, gy);
-        if (mag > 0.06) { g.u -= (gx / mag) * 0.0011; g.v -= (gy / mag) * 0.0011; }
+        const drift = 0.0011 * ((st.stimp || 10) / 10);
+        if (mag > 0.06) { g.u -= (gx / mag) * drift; g.v -= (gy / mag) * drift; }
         g.life--;
         const r = Math.round(g.v * (grid.rows - 1)), c = Math.round(g.u * (grid.cols - 1));
         if (g.life < 0 || g.u < 0 || g.u > 1 || g.v < 0 || g.v > 1 || !grid.onGreenCell(r, c)) {
-          g.u = Math.random(); g.v = Math.random(); g.life = 120 + Math.random() * 180;
+          // most rain falls along your putt, so the flow you see is the read
+          const bu = st.ballUV, pu = st.pinUV;
+          if (bu && pu && Math.random() < 0.65) {
+            const t2 = Math.random(), du = pu.u - bu.u, dv = pu.v - bu.v;
+            const Lx = Math.hypot(du, dv) || 1;
+            const off = (Math.random() - 0.5) * 0.16;
+            g.u = bu.u + du * t2 + (-dv / Lx) * off;
+            g.v = bu.v + dv * t2 + (du / Lx) * off;
+          } else { g.u = Math.random(); g.v = Math.random(); }
+          g.life = 120 + Math.random() * 180;
         }
         const w = toWorld(g.u, g.v, 0.045);
         pArr[i * 3] = w.x; pArr[i * 3 + 1] = w.y; pArr[i * 3 + 2] = w.z;
@@ -306,6 +316,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     const pinW = st.toWorld(pin.u, pin.v, 0.005);
     w.cupGroup.position.copy(pinW);
     if (!ball) return;
+    st.ballUV = ball; st.pinUV = pin; st.stimp = stimp;
     const solved = solvePutt(grid, ball, pin, stimp);
     st.solved = solved;
     st.t0 = performance.now();
