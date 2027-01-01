@@ -18,6 +18,13 @@ const SPEEDS = [["Slow", 8.5], ["Medium", 10], ["Fast", 12]];
 
 export default function GreenView({ data, position, pinPos, holeNumber, approachDeg }) {
   const grid = useMemo(() => greenGrid(data), [data]);
+  const [ball, setBall] = useState(null);
+  const [pin, setPin] = useState(null);
+  const [placing, setPlacing] = useState("ball");
+  const [stimp, setStimp] = useState(10);
+  const [solved, setSolved] = useState(null);
+  const [fs, setFs] = useState(false);
+
   const dims = useMemo(() => greenDims(grid, approachDeg), [grid, approachDeg]);
   const pd = useMemo(() => (pin ? pinDims(grid, approachDeg, pin) : null), [grid, approachDeg, pin]);
   // live distance from where you stand to the middle pulse — the same
@@ -29,12 +36,6 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
     const y = yardsBetween(position, ll);
     return y != null && y < 300 ? Math.round(y) : null;
   }, [position, dims, grid]);
-  const [ball, setBall] = useState(null);
-  const [pin, setPin] = useState(null);
-  const [placing, setPlacing] = useState("ball");
-  const [stimp, setStimp] = useState(10);
-  const [solved, setSolved] = useState(null);
-  const [fs, setFs] = useState(false);
 
   useEffect(() => {
     if (!grid || pin) return;
