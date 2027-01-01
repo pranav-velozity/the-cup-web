@@ -87,7 +87,7 @@ function bakeTexture(grid) {
   return tex;
 }
 
-export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, onSolve, fill, dims }) {
+export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, onSolve, fill, dims, pdims }) {
   const hostRef = useRef(null);
   const fillRef = useRef(fill);
   fillRef.current = fill;
@@ -356,7 +356,26 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
       g.add(chip);
     };
     mkDim(dims.lineA, dims.lineB, `${dims.widthYds} yd`);   // widest cross-section
-    mkDim(dims.depthA, dims.depthB, `${dims.depthYds} yd`); // depth, alongside the green
+    mkDim(dims.depthA, dims.depthB, `${dims.depthYds} yd`); // depth through the widest point
+    // the flag's own line: gold, front edge -> back edge through the pin
+    if (pdims) {
+      const gp = [];
+      for (let i = 0; i <= 24; i++) {
+        const u = pdims.frontUV.u + (pdims.backUV.u - pdims.frontUV.u) * (i / 24);
+        const v = pdims.frontUV.v + (pdims.backUV.v - pdims.frontUV.v) * (i / 24);
+        gp.push(st.toWorld(u, v, 0.07));
+      }
+      const gl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(gp),
+        new THREE.LineBasicMaterial({ color: 0xF5BD25, transparent: true, opacity: 0.85 }));
+      gl.renderOrder = 4;
+      g.add(gl);
+      const cOn = mkChip(`${pdims.onYds} on`);
+      cOn.position.copy(gp[0].clone().lerp(gp[gp.length - 1], 0.18).add(new THREE.Vector3(0, 1.1, 0)));
+      g.add(cOn);
+      const cBk = mkChip(`${pdims.behindYds} back`);
+      cBk.position.copy(gp[0].clone().lerp(gp[gp.length - 1], 0.85).add(new THREE.Vector3(0, 1.1, 0)));
+      g.add(cBk);
+    }
     // the walk-in: a gold arrow just off the front edge, pointing into the green
     const dirW = new THREE.Vector3(Math.sin(dims.approachRad), 0, -Math.cos(dims.approachRad));
     const arrow = new THREE.Group();
@@ -375,7 +394,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
       w.scene.remove(g);
       g.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
     };
-  }, [dims, grid]);
+  }, [dims, pdims, grid]);
 
   // ---- react to ball / pin / stimp: re-solve the putt ----
   useEffect(() => {

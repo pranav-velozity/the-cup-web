@@ -253,3 +253,41 @@ export function greenDims(grid, approachDeg) {
     approachRad: b,
   };
 }
+
+// The flag's own numbers: green in front of and behind the pin along the
+// approach, and how wide the green is at the pin's section.
+export function pinDims(grid, approachDeg, pinUV) {
+  if (!grid || !pinUV) return null;
+  const b = (((Number(approachDeg) || 0) % 360) * Math.PI) / 180;
+  const d = { x: Math.sin(b), y: -Math.cos(b) };
+  const p = { x: Math.cos(b), y: Math.sin(b) };
+  const sx = grid.cellM.x, sy = grid.cellM.y;
+  const spanX = sx * (grid.cols - 1), spanY = sy * (grid.rows - 1);
+  const px2 = pinUV.u * spanX, py2 = pinUV.v * spanY;
+  const sPin = px2 * d.x + py2 * d.y, wPin = px2 * p.x + py2 * p.y;
+  const tol = Math.max(sx, sy);
+  let sLo = Infinity, sHi = -Infinity, wLo = Infinity, wHi = -Infinity;
+  for (let r = 0; r < grid.rows; r++)
+    for (let c = 0; c < grid.cols; c++) {
+      if (!grid.onGreenCell(r, c)) continue;
+      const mx = c * sx, my = r * sy;
+      const s = mx * d.x + my * d.y, w = mx * p.x + my * p.y;
+      if (Math.abs(w - wPin) <= tol) {
+        if (s < sLo) sLo = s;
+        if (s > sHi) sHi = s;
+      }
+      if (Math.abs(s - sPin) <= tol) {
+        if (w < wLo) wLo = w;
+        if (w > wHi) wHi = w;
+      }
+    }
+  if (!isFinite(sLo) || !isFinite(wLo)) return null;
+  const toUV = (s, w) => ({ u: (d.x * s + p.x * w) / spanX, v: (d.y * s + p.y * w) / spanY });
+  return {
+    onYds: Math.max(0, Math.round((sPin - sLo) * 1.09361)),      // green before the flag
+    behindYds: Math.max(0, Math.round((sHi - sPin) * 1.09361)),  // green past the flag
+    acrossYds: Math.round((wHi - wLo) * 1.09361),                // width at the flag
+    frontUV: toUV(sLo, wPin),
+    backUV: toUV(sHi, wPin),
+  };
+}

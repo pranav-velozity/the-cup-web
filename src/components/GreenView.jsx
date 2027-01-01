@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { greenGrid, greenDims } from "../lib/green.js";
+import { greenGrid, greenDims, pinDims } from "../lib/green.js";
 import BookGreen from "./BookGreen.jsx";
 
 // The living green (3D, lazy-loaded) with the flat book view as fallback
@@ -18,6 +18,7 @@ const SPEEDS = [["Slow", 8.5], ["Medium", 10], ["Fast", 12]];
 export default function GreenView({ data, position, pinPos, holeNumber, approachDeg }) {
   const grid = useMemo(() => greenGrid(data), [data]);
   const dims = useMemo(() => greenDims(grid, approachDeg), [grid, approachDeg]);
+  const pd = useMemo(() => (pin ? pinDims(grid, approachDeg, pin) : null), [grid, approachDeg, pin]);
   const [ball, setBall] = useState(null);
   const [pin, setPin] = useState(null);
   const [placing, setPlacing] = useState("ball");
@@ -63,14 +64,18 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
             <span>{solved.breakFt >= 0.3 ? `${solved.breakFt} ft of break` : "dead straight"}</span>
             <span>{solved.aimOffDeg > 1 ? "aim left edge+" : solved.aimOffDeg < -1 ? "aim right edge+" : "aim at it"}</span>
             {!solved.holed && <span>brutal one — lag it</span>}
-            {dims && <span>{dims.depthYds} × {dims.widthYds} yd</span>}
+            {pd && <span>{pd.onYds} on · {pd.behindYds} behind the flag</span>}
           </>
         ) : (
-          <span>{dims ? `${dims.depthYds} yd deep · ${dims.widthYds} yd at the widest — tap to drop your ball` : "Tap the green to drop your ball."}</span>
+          <span>
+            {dims ? `${dims.depthYds} yd deep · ${dims.widthYds} yd at the widest` : ""}
+            {pd ? ` · flag: ${pd.onYds} on, ${pd.behindYds} behind, ${pd.acrossYds} across` : ""}
+            {dims || pd ? " — tap to drop your ball" : "Tap the green to drop your ball."}
+          </span>
         )}
       </div>
       <Suspense fallback={<div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>Building the green…</p></div>}>
-        <LivingGreen grid={grid} ball={ball} pin={pin} stimp={stimp} placing={placing} onPlace={onPlace} onSolve={onSolve} fill={fs} dims={dims} />
+        <LivingGreen grid={grid} ball={ball} pin={pin} stimp={stimp} placing={placing} onPlace={onPlace} onSolve={onSolve} fill={fs} dims={dims} pdims={pd} />
       </Suspense>
       <div className="greenlegend">
         {SPEEDS.map(([label, s]) => (
