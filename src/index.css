@@ -735,6 +735,29 @@ body {
 .cinput input { flex: 1; border: 1px solid var(--line); border-radius: 15px; padding: 11px 14px; font: inherit; font-size: 14px;
   background: rgba(255,255,255,.85); color: var(--ink); }
 .cinput input:focus { outline: none; border-color: #E4CF8C; }
+
+/* ---- Drop 11: cAddi is the room — persistent dock + floating feed ---- */
+.cshell { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: column;
+  pointer-events: none; }
+.cshell > * { pointer-events: auto; }
+.pad.pad-dock { padding-bottom: 92px; }
+.cfeed { margin: 0 10px 8px; max-height: 38vh; display: flex; flex-direction: column;
+  border-radius: 18px; border: 1px solid var(--glass-brd); background: rgba(255,255,255,.88);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--glass-sh);
+  animation: chipIn .22s ease; }
+.cfeed-bar { display: flex; align-items: center; gap: 9px; padding: 9px 13px 7px;
+  border-bottom: 1px solid rgba(34,29,19,.07); }
+.cfeed-name { font-weight: 800; font-size: 13px; letter-spacing: .01em; }
+.cfeed-name i { font-style: normal; color: var(--gold); font-size: 10px; vertical-align: super; }
+.cfeed .clog { padding: 10px 13px; }
+.cdock { display: flex; gap: 8px; align-items: center; padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.92) 26%);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.cdock input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 15px; padding: 11px 14px;
+  font: inherit; font-size: 14px; background: #FFFFFF; box-shadow: var(--glass-sh-sm); }
+.cdock input:focus { outline: none; border-color: #E4CF8C; }
+.cfeed-peek { width: 38px; height: 42px; flex: 0 0 auto; border: 1px solid #F0DFAE; border-radius: 14px;
+  background: linear-gradient(180deg, #FFF8E2, #FBEFC8); color: var(--gold2); font-size: 15px; cursor: pointer; }
 .csend { width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer; font-size: 17px; font-weight: 800; color: var(--ink);
   background: var(--saffron-grad); box-shadow: var(--saffron-sh); flex: 0 0 auto; }
 .csend:disabled { opacity: .4; }

@@ -3,7 +3,7 @@ import { useRoundsApi, useGroupsApi, usePacksApi } from "../api.js";
 import CourseView from "../components/CourseView.jsx";
 import GreenView from "../components/GreenView.jsx";
 import { onGreen } from "../lib/green.js";
-import CaddiSheet from "../components/CaddiSheet.jsx";
+import CaddiShell from "../components/CaddiShell.jsx";
 import { windForHole, playsLike, bearingBetween } from "../lib/geo.js";
 import { yardsBetween } from "../lib/geo.js";
 import { useNav } from "../store.jsx";
@@ -76,12 +76,12 @@ export default function Round() {
       setPack("loading");
       packs.pack(round.course_id, round.tee_name, round.tee_gender || undefined)
         .then(setPack).catch(() => setPack(false));
-      packs.wind(round.course_id).then(setWind).catch(() => {});
+      if (editable) packs.wind(round.course_id).then(setWind).catch(() => {});
       packs.pins(round.course_id)
         .then((d) => setPins(Object.fromEntries((d.pins || []).map((p) => [p.hole, p.pos]))))
         .catch(() => {});
     }
-    if (watchId.current == null && navigator.geolocation) {
+    if (watchId.current == null && navigator.geolocation && editable) {
       setGpsState((g) => g || "waiting");
       const ok = (p) => { setPos({ latitude: p.coords.latitude, longitude: p.coords.longitude }); setGpsState("live"); };
       const bad = (e) => setGpsState(e?.code === 1 ? "blocked" : "waiting");
@@ -89,7 +89,7 @@ export default function Round() {
       watchId.current = navigator.geolocation.watchPosition(ok, bad,
         { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 });
     }
-    if (windTimer.current == null && round?.course_id) {
+    if (windTimer.current == null && round?.course_id && editable) {
       windTimer.current = setInterval(() => {
         packs.wind(round.course_id).then(setWind).catch(() => {});
       }, 10 * 60 * 1000);
@@ -103,6 +103,12 @@ export default function Round() {
   // Passive drive measurement: the farthest GPS sample from this hole's tee
   // is the drive. On leaving the hole, ask one tap: count it?
   const packHole = pack && pack !== "loading" ? pack.holes?.[sel] : null;
+  // A GPS fix nowhere near the hole is your sofa, not your lie: fall back to
+  // tee yardages instead of measuring from another continent.
+  const holeGreenC = packHole ? (packHole.map?.points?.green?.center || packHole.geometry?.green?.center) : null;
+  const farFromHole = !!(pos && holeGreenC && yardsBetween(pos, holeGreenC) > 700);
+  const stagePos = editable && !farFromHole ? pos : null;
+  const stageGps = !editable ? "off" : farFromHole ? "far" : gpsState;
   useEffect(() => {
     if (!pos || !packHole) return;
     const tee = packHole.map?.points?.tee || packHole.geometry?.tee;
@@ -247,14 +253,15 @@ export default function Round() {
       course: round?.course_name || null, tee: round?.tee_name || null,
       handicapIndex: round?.handicap_index ?? null,
       hole: sel + 1,
+      stage: view, posted: !editable,
       score: { gross: round?.gross_total, vsPar: round?.vs_par, stableford: round?.stableford, holesPlayed: round?.holes_played },
     };
     if (sc) ctx.holeFacts = { par: sc.par[sel], yards: sc.yards[sel], si: sc.si[sel] };
     if (packHole) {
       const green = packHole.map?.points?.green || packHole.geometry?.green || {};
-      const me = pos || packHole.map?.points?.tee || packHole.geometry?.tee || null;
+      const me = stagePos || packHole.map?.points?.tee || packHole.geometry?.tee || null;
       const d = (t) => (me && t ? Math.round(yardsBetween(me, t)) : null);
-      ctx.distances = { toCenter: d(green.center), toFront: d(green.front), toBack: d(green.back), fromGPS: !!pos };
+      ctx.distances = { toCenter: d(green.center), toFront: d(green.front), toBack: d(green.back), fromGPS: !!stagePos };
       const w = windForHole(wind, sel + 1);
       if (w) {
         ctx.wind = w;
@@ -265,6 +272,18 @@ export default function Round() {
       if (pins[sel + 1]) ctx.pin = pins[sel + 1];
     }
     return ctx;
+  };
+
+  // "show me the green" — the screen answers itself, instantly and free.
+  const localIntent = (t) => {
+    if (!round?.course_id) return null;
+    const m = /\b(?:show|open|switch(?:\s+to)?|go\s+to|see|bring\s+up|pull\s+up)\b[^.]*?\b(green|course|map|card|score)/i.exec(t)
+      || /^(green|course|map|card)[.!?]?$/i.exec(t);
+    if (!m) return null;
+    const what = m[1].toLowerCase();
+    if (what === "green") { openCourse(); setView("green"); loadGreen(sel + 1); return "On the green. Tap where your ball is."; }
+    if (what === "course" || what === "map") { openCourse(); return "Course is up."; }
+    openCourse(); setView("card"); return "Card's up.";
   };
 
   if (phase === "loading") return (<div className="screen"><Bar title="Round" onBack={back} /><Spinner /></div>);
@@ -296,7 +315,7 @@ export default function Round() {
   return (
     <div className="screen">
       <Bar title={round.course_name || "Round"} onBack={() => go("rounds")} />
-      <div className="pad">
+      <div className="pad pad-dock">
         <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>
           {round.course_name ? `${round.course_name}${round.tee_name ? ` · ${round.tee_name}` : ""}` : "No course attached"}
           {round.handicap_index != null ? ` · HCP ${round.handicap_index}` : ""}
@@ -334,7 +353,7 @@ export default function Round() {
           ) : greens[sel + 1] === false ? (
             <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>No lidar for this green — the card still works.</p></div>
           ) : (
-            <GreenView data={greens[sel + 1]} position={pos} pinPos={pins[sel + 1]} holeNumber={sel + 1} />
+            <GreenView data={greens[sel + 1]} position={stagePos} pinPos={pins[sel + 1]} holeNumber={sel + 1} />
           )
         )}
 
@@ -345,7 +364,7 @@ export default function Round() {
             <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>Couldn't load the course view — numbers still work from the card.</p></div>
           ) : packHole ? (
             <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin}
-              position={pos} gpsState={gpsState} markerName={round.player_name} />
+              position={stagePos} gpsState={stageGps} markerName={round.player_name} />
           ) : null
         )}
 
@@ -419,11 +438,7 @@ export default function Round() {
         )}
       </div>
 
-      <CaddiSheet context={caddiContext}
-        header={view === "course" && packHole && pack && pack !== "loading" ? (
-          <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin}
-            position={pos} gpsState={gpsState} compact />
-        ) : null} />
+      <CaddiShell context={caddiContext} onLocal={localIntent} />
       {sheetOpen && (
         <div className="gdrawer-scrim" onClick={() => setSheetOpen(false)}>
           <div className="postsheet" onClick={(e) => e.stopPropagation()}>
