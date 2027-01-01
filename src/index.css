@@ -782,3 +782,17 @@ body {
   70% { box-shadow: var(--saffron-sh), 0 0 0 11px rgba(245,189,37,0); } 100% { box-shadow: var(--saffron-sh), 0 0 0 0 rgba(245,189,37,0); } }
 .cvoice { border: none; background: none; font: inherit; font-size: 15px; cursor: pointer; opacity: .45; padding: 2px; }
 .cvoice.on { opacity: 1; }
+
+/* ---- Drop 10: home v3 — the concierge dock + draft cards ---- */
+.homedock { flex: 0 0 auto; padding: 10px 16px 10px;
+  border-top: 1px solid var(--line); background: rgba(255,255,255,.78);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.homeconvo { margin-top: 16px; }
+.draftcard { display: block; width: 100%; text-align: left; border: 1px solid #F0DFAE; border-radius: 16px;
+  padding: 12px 14px; margin: 2px 0 10px; cursor: pointer; font: inherit; color: var(--ink);
+  background: linear-gradient(135deg, rgba(255,255,255,.85), rgba(255,255,255,0) 45%), linear-gradient(180deg, #FFFBEE, #FBF3DC);
+  box-shadow: var(--glass-sh-sm); animation: chipIn .25s ease; }
+.draftcard b { font-size: 14px; display: block; margin-bottom: 3px; }
+.draftcard p { margin: 1px 0; font-size: 12.5px; font-weight: 600; color: var(--gold2); }
+.draftcard .draftgo { display: block; margin-top: 8px; font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.draftcard:active { transform: scale(.99); }
