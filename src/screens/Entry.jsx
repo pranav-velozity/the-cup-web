@@ -12,7 +12,7 @@ import CourseView from "../components/CourseView.jsx";
 import GreenView from "../components/GreenView.jsx";
 import { onGreen, greenGrid, greenDims, pinDims } from "../lib/green.js";
 import CaddiSheet from "../components/CaddiSheet.jsx";
-import { yardsBetween, windForHole, playsLike, bearingBetween } from "../lib/geo.js";
+import { yardsBetween, windForHole, playsLike, bearingBetween, riseToGreen } from "../lib/geo.js";
 import StrokeEntry from "./StrokeEntry.jsx";
 import PhotoTiles from "../components/CameraAdd.jsx";
 
@@ -211,7 +211,9 @@ export default function Entry() {
       if (w) {
         ctx.wind = w;
         const b = me && green.center ? bearingBetween(me, green.center) : null;
-        const p = ctx.distances.toCenter != null ? playsLike(ctx.distances.toCenter, w.speedMph, w.fromDeg, b) : null;
+        const rise = riseToGreen(packHole, me);
+        if (rise != null) ctx.riseToGreenFt = rise;
+        const p = ctx.distances.toCenter != null ? playsLike(ctx.distances.toCenter, w.speedMph, w.fromDeg, b, rise) : null;
         if (p) ctx.playsLike = p.yards;
       }
       if (pins[sel + 1]) ctx.pin = pins[sel + 1];
