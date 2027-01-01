@@ -92,6 +92,9 @@ export function useGroupsApi() {
     get: (id) => api(`/api/groups/${id}`),
     addMember: (id, body) => api(`/api/groups/${id}/members`, { method: "POST", body: JSON.stringify(body) }),
     post: (id, body) => api(`/api/groups/${id}/posts`, { method: "POST", body: JSON.stringify({ body }) }),
+    comps: (id) => api(`/api/groups/${id}/comps`),
+    createComp: (id, body) => api(`/api/groups/${id}/comps`, { method: "POST", body: JSON.stringify(body) }),
+    endComp: (id, compId) => api(`/api/groups/${id}/comps/${compId}`, { method: "DELETE" }),
     season: (id, opponentMemberId, windowEnd) =>
       api(`/api/groups/${id}/season`, { method: "POST", body: JSON.stringify({ opponentMemberId, windowEnd }) }),
   };

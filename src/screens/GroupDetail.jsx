@@ -26,6 +26,21 @@ export default function GroupDetail() {
   const [chOpp, setChOpp] = useState("");
   const [chDue, setChDue] = useState("");
   const [busy, setBusy] = useState(false);
+  const [comps, setComps] = useState(null);
+  const [compSheet, setCompSheet] = useState(false);
+  const [compName, setCompName] = useState("");
+  const [compMode, setCompMode] = useState("best_n");
+  const [compN, setCompN] = useState(10);
+  const [compEnd, setCompEnd] = useState("");
+  useEffect(() => { gid && groupsApi.comps(gid).then(setComps).catch(() => setComps([])); }, [gid]);
+  const createComp = async () => {
+    try {
+      await groupsApi.createComp(gid, { name: compName || `${new Date().getFullYear()} Season`, scoring: { mode: compMode, n: compN }, endsOn: compEnd || null });
+      setComps(await gid && groupsApi.comps(gid));
+      setCompSheet(false); setCompName("");
+    } catch (e) { alert(e.message); }
+  };
+
 
   const load = useCallback(() => {
     if (!gid) return;
@@ -114,6 +129,30 @@ export default function GroupDetail() {
           <span className="muted" style={{ fontSize: 12, fontWeight: 700, flex: "0 0 auto" }}>{members.length} members</span>
         </div>
 
+        {Array.isArray(comps) && comps.map((c) => (
+          <div key={c.id} className="strokecard">
+            <div className="lab" style={{ display: "flex", gap: 8 }}>
+              <span style={{ flex: 1 }}>🏆 {c.name}</span>
+              <span className="muted" style={{ fontWeight: 700, fontSize: 10.5, letterSpacing: 0, textTransform: "none" }}>
+                {c.scoring?.mode === "cumulative" ? "every round counts" : `best ${c.scoring?.n ?? 10} count`} · net stableford{c.ends_on ? ` · to ${c.ends_on.slice(0, 10)}` : ""}
+              </span>
+            </div>
+            {c.standings.length === 0 ? (
+              <p className="muted" style={{ fontSize: 12.5 }}>No rounds yet — post a round to this group and you're on the board.</p>
+            ) : c.standings.map((p, i) => (
+              <div key={p.name + i} style={{ display: "flex", gap: 8, padding: "6px 0", borderBottom: "1px solid var(--line)", fontSize: 13, fontWeight: 600, alignItems: "baseline" }}>
+                <span className="muted" style={{ width: 16, fontWeight: 800 }}>{i + 1}</span>
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
+                <b>{p.points} pts</b>
+                <span className="muted" style={{ fontSize: 11.5 }}>{p.counted}/{p.rounds} rds</span>
+              </div>
+            ))}
+          </div>
+        ))}
+        {Array.isArray(comps) && (
+          <button className="linkbtn" style={{ marginBottom: 10 }} onClick={() => setCompSheet(true)}>+ Season competition</button>
+        )}
+
         {standings.length > 0 && (
           <div className="strokecard">
             <div className="lab">Season standings</div>
@@ -171,6 +210,31 @@ export default function GroupDetail() {
         </div>
         {posts.length === 0 ? <p className="muted" style={{ fontSize: 13 }}>Quiet so far — share a round or start a challenge.</p> : posts.map(postLine)}
       </div>
+      {compSheet && (
+        <div className="gdrawer-scrim" onClick={() => setCompSheet(false)}>
+          <div className="postsheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ fontWeight: 800, fontSize: 16 }}>Season competition</div>
+            <p className="sub" style={{ marginTop: 4 }}>Every round posted to {group.name} counts. You can also just tell cAddi on Home.</p>
+            <input className="inp" style={{ marginTop: 10 }} placeholder={`${new Date().getFullYear()} Annual Stableford`}
+              value={compName} onChange={(e) => setCompName(e.target.value)} />
+            <div className="seg" style={{ marginTop: 10 }}>
+              <button className={compMode === "best_n" ? "on" : ""} onClick={() => setCompMode("best_n")}>Best N</button>
+              <button className={compMode === "cumulative" ? "on" : ""} onClick={() => setCompMode("cumulative")}>Every round</button>
+            </div>
+            {compMode === "best_n" && (
+              <div className="puttrow" style={{ marginTop: 10 }}>
+                <span className="muted" style={{ fontSize: 11, fontWeight: 800 }}>ROUNDS THAT COUNT</span>
+                {[5, 10, 20].map((n) => (
+                  <button key={n} className={`puttchip sf-wide${compN === n ? " on" : ""}`} onClick={() => setCompN(n)}>{n}</button>
+                ))}
+              </div>
+            )}
+            <input className="inp" type="date" style={{ marginTop: 10 }} value={compEnd} onChange={(e) => setCompEnd(e.target.value)} />
+            <button className="btn grn" style={{ marginTop: 12 }} onClick={createComp}>Start it</button>
+            <button className="linkbtn" style={{ marginTop: 8 }} onClick={() => setCompSheet(false)}>Not now</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

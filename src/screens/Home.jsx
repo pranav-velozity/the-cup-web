@@ -70,6 +70,25 @@
         </button>
       );
     }
+    if (a.action === "create_season") {
+      return (
+        <button className="draftcard" onClick={async () => {
+          try {
+            const r = await groupsApi.mine();
+            const gs = r.groups || [];
+            if (!gs.length) { setConvo((c) => [...c, { role: "assistant", content: "You need a group first — say 'open groups' and make one, then we'll start the season." }]); return; }
+            if (gs.length === 1) {
+              await groupsApi.createComp(gs[0].id, { name: a.name, scoring: { mode: a.mode, n: a.n }, endsOn: a.endsOn || null });
+              setConvo((c) => [...c, { role: "assistant", content: `${a.name} is live in ${gs[0].name}. Every round posted there counts now.` }]);
+            } else setSeasonPick({ action: a, groups: gs });
+          } catch (e) { setConvo((c) => [...c, { role: "assistant", content: e.message || "Couldn't start the season." }]); }
+        }}>
+          <b>🏆 {a.name}</b>
+          <p>{a.mode === "cumulative" ? "every round counts" : `best ${a.n ?? 10} rounds count`} · net stableford{a.endsOn ? ` · to ${a.endsOn}` : ""}</p>
+          <span className="draftgo">Start the season ›</span>
+        </button>
+      );
+    }
     if (a.action === "set_goal") {
       return (
         <button className="draftcard" onClick={async () => {
@@ -155,6 +174,7 @@ export default function Home() {
   const [items, setItems] = useState(null);   // unified "Your golf" list
   const [gstats, setGstats] = useState(null);  // "Your game" tiles
   const [goals, setGoals] = useState([]);      // the contract
+  const [seasonPick, setSeasonPick] = useState(null); // {action, groups} when >1 group
   const askRef = useRef(null);
   useEffect(() => {
     rounds.stats().then((r) => setGstats(r?.stats || null)).catch(() => {});
@@ -319,6 +339,22 @@ export default function Home() {
                 {m.action && draftCard(m.action)}
               </div>
             ))}
+            {seasonPick && (
+              <div className="draftcard" style={{ cursor: "default" }}>
+                <b>Which group?</b>
+                {seasonPick.groups.map((g) => (
+                  <button key={g.id} className="honorbtn" style={{ marginTop: 6, display: "block", width: "100%" }}
+                    onClick={async () => {
+                      const a = seasonPick.action;
+                      try {
+                        await groupsApi.createComp(g.id, { name: a.name, scoring: { mode: a.mode, n: a.n }, endsOn: a.endsOn || null });
+                        setConvo((c) => [...c, { role: "assistant", content: `${a.name} is live in ${g.name}. Every round posted there counts now.` }]);
+                      } catch (e) { setConvo((c) => [...c, { role: "assistant", content: e.message || "Couldn't start the season." }]); }
+                      setSeasonPick(null);
+                    }}>{g.name}</button>
+                ))}
+              </div>
+            )}
             {askBusy && <div className="bub c thinking">…</div>}
           </div>
         )}
