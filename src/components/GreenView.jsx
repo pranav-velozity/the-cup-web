@@ -14,14 +14,11 @@ const hasWebGL = (() => {
   } catch { return false; }
 })();
 
-const SPEEDS = [["Slow", 8.5], ["Medium", 10], ["Fast", 12]];
-
 export default function GreenView({ data, position, pinPos, holeNumber, approachDeg }) {
   const grid = useMemo(() => greenGrid(data), [data]);
   const [ball, setBall] = useState(null);
   const [pin, setPin] = useState(null);
   const [placing, setPlacing] = useState("ball");
-  const [stimp, setStimp] = useState(10);
   const [solved, setSolved] = useState(null);
   const [fs, setFs] = useState(false);
 
@@ -88,14 +85,9 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
         )}
       </div>
       <Suspense fallback={<div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>Building the green…</p></div>}>
-        <LivingGreen grid={grid} ball={ball} pin={pin} stimp={stimp} placing={placing} onPlace={onPlace} onSolve={onSolve} fill={fs} dims={dims} pdims={pd} />
+        <LivingGreen grid={grid} ball={ball} pin={pin} stimp={10} placing={placing} onPlace={onPlace} onSolve={onSolve} fill={fs} dims={dims} pdims={pd} />
       </Suspense>
       <div className="greenlegend">
-        {SPEEDS.map(([label, s]) => (
-          <button key={label} className={`puttchip mini${stimp === s ? " on" : ""}`}
-            style={{ width: "auto", padding: "0 9px" }} onClick={() => setStimp(s)}>{label}</button>
-        ))}
-        <span style={{ fontSize: 10 }}>water runs downhill at green speed</span>
         <button className="honorbtn" style={{ marginLeft: "auto", padding: "4px 10px", fontSize: 11 }}
           onClick={() => setPlacing(placing === "pin" ? "ball" : "pin")}>
           {placing === "pin" ? "Tap to set the pin" : "Move pin"}
