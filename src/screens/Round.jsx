@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useRoundsApi, useGroupsApi, usePacksApi } from "../api.js";
+import { useApi, useRoundsApi, useGroupsApi, usePacksApi } from "../api.js";
 import CourseView from "../components/CourseView.jsx";
 import GreenView from "../components/GreenView.jsx";
 import { onGreen, greenGrid, greenDims, pinDims } from "../lib/green.js";
@@ -45,6 +45,10 @@ export default function Round() {
   const windTimer = useRef(null);
   const packs = usePacksApi();
   const stripRef = useRef(null);
+  const api = useApi();
+  const nudgeBus = useRef(null);
+  const nudged = useRef({});          // "trigger:hole" -> true
+  const fireNudgeRef = useRef(null);
 
   useEffect(() => {
     if (!params?.roundId) return;
@@ -142,6 +146,16 @@ export default function Round() {
       .catch(() => setGreens((g) => ({ ...g, [holeNo]: false })));
   };
 
+  // approach range: inside 160 of the green, the club decision moment
+  useEffect(() => {
+    if (!pos || !packHole) return;
+    const gc = packHole.map?.points?.green?.center || packHole.geometry?.green?.center;
+    if (!gc) return;
+    const dC = yardsBetween(pos, gc);
+    if (dC != null && dC < 160 && dC > 40) fireNudgeRef.current?.("approach", { yardsOut: Math.round(dC) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pos, packHole]);
+
   // Walk onto the green -> the view turns into the green, once per hole.
   useEffect(() => {
     if (!pos || !packHole || view === "green") return;
@@ -151,6 +165,7 @@ export default function Round() {
       if (onGreen(gd.outline, pos) && !arrivedOn.current[holeNo]) {
         arrivedOn.current[holeNo] = true;
         setView("green");
+        fireNudgeRef.current?.("green_arrival");
       }
       return;
     }
@@ -158,6 +173,16 @@ export default function Round() {
     const gc = packHole.map?.points?.green?.center || packHole.geometry?.green?.center;
     if (gc && gd === undefined && yardsBetween(pos, gc) < 40) loadGreen(holeNo);
   }, [pos, packHole, greens, view]);
+
+  // tee talk on a freshly opened hole, once the course pack is in
+  const teeTimer = useRef(null);
+  useEffect(() => {
+    if (!packHole || !editable) return;
+    clearTimeout(teeTimer.current);
+    teeTimer.current = setTimeout(() => fireNudgeRef.current?.("tee_talk"), 1200);
+    return () => clearTimeout(teeTimer.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel, packHole == null]);
 
   const prevSel = useRef(sel);
   useEffect(() => {
@@ -224,6 +249,8 @@ export default function Round() {
     try {
       const up = await rounds.hole(round.id, sel + 1, next);
       setRound(up);
+      if (next != null && par && next < par)
+        fireNudge("score_react", { justScored: { hole: sel + 1, gross: next, par, label: next <= par - 2 ? "eagle or better" : "birdie" } });
     } catch (e) { setErr(e.message); }
   };
 
@@ -308,6 +335,26 @@ export default function Round() {
     openCourse(); setView("card"); return "Card's up.";
   };
 
+  // ---- proactive cAddi: the screen detects the moment, cAddi gets one line ----
+  // (effects above run before fireNudge exists on first render; the ref bridges)
+  const fireNudge = (trigger, extra = {}, key = null) => {
+    if (!editable || !round?.course_id) return;
+    if (nudgeBus.current?.muted?.()) return;
+    const k = key || `${trigger}:${sel + 1}`;
+    if (nudged.current[k]) return;
+    nudged.current[k] = true;
+    let persona = "needle";
+    try { persona = localStorage.getItem("toto-caddi-persona") || "needle"; } catch { /* fine */ }
+    api("/api/caddi/nudge", {
+      method: "POST",
+      body: JSON.stringify({ trigger, persona, roundId: round.id, hole: sel + 1,
+        context: { ...caddiContext(), ...extra } }),
+    }).then((r) => { if (r?.say) nudgeBus.current?.say(r.say, r.eventId); })
+      .catch(() => { delete nudged.current[k]; });
+  };
+
+  fireNudgeRef.current = fireNudge;
+
   if (phase === "loading") return (<div className="screen"><Bar title="Round" onBack={back} /><Spinner /></div>);
 
   // ---------- setup ----------
@@ -376,6 +423,7 @@ export default function Round() {
             <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>No lidar for this green — the card still works.</p></div>
           ) : (
             <GreenView data={greens[sel + 1]} position={stagePos} pinPos={pins[sel + 1]} holeNumber={sel + 1}
+              onRead={(read) => fireNudge("putt_moment", { puttRead: read })}
               approachDeg={(() => {
                 const t = packHole?.map?.points?.tee || packHole?.geometry?.tee;
                 const gc = packHole?.map?.points?.green?.center || packHole?.geometry?.green?.center;
@@ -391,7 +439,8 @@ export default function Round() {
             <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>Couldn't load the course view — numbers still work from the card.</p></div>
           ) : packHole ? (
             <CourseView hole={packHole} wind={wind} pin={pins[sel + 1]} onMarkPin={markPin}
-              position={stagePos} gpsState={stageGps} markerName={round.player_name} />
+              position={stagePos} gpsState={stageGps} markerName={round.player_name}
+              onHazTap={(t) => fireNudge("hazard_touch", { tapped: t })} />
           ) : null
         )}
 
@@ -443,7 +492,12 @@ export default function Round() {
                     onClick={async () => {
                       const cur = round.putts?.[sel] ?? null;
                       const next = cur === n ? null : n;
-                      try { setRound(await rounds.hole(round.id, sel + 1, holes[sel], next)); playTap(); }
+                      try {
+                        setRound(await rounds.hole(round.id, sel + 1, holes[sel], next));
+                        playTap();
+                        if (next != null && next >= 3)
+                          fireNudge("score_react", { justScored: { hole: sel + 1, putts: next, label: "three putts or worse" } }, `snake:${sel + 1}`);
+                      }
                       catch (e) { setErr(e.message); }
                     }}>{n}{n === 4 ? "+" : ""}</button>
                 ))}
@@ -465,7 +519,7 @@ export default function Round() {
         )}
       </div>
 
-      <CaddiShell context={caddiContext} onLocal={localIntent} />
+      <CaddiShell context={caddiContext} onLocal={localIntent} bus={nudgeBus} />
       {sheetOpen && (
         <div className="gdrawer-scrim" onClick={() => setSheetOpen(false)}>
           <div className="postsheet" onClick={(e) => e.stopPropagation()}>

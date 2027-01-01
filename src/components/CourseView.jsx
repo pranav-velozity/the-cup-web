@@ -11,7 +11,7 @@ const posLabel = (p) => (p || "").replace("-", " ");
 // The on-course viewport — a hole's real satellite (overlays baked in by the
 // pack) in a gently tilted scene, numbers on a left rail, every tap answered
 // with a distance. All math is local; GPS optional (falls back to the tee).
-export default function CourseView({ hole, wind, pin, onMarkPin, position, markerName, gpsState, compact }) {
+export default function CourseView({ hole, wind, pin, onMarkPin, position, markerName, gpsState, compact, onHazTap }) {
   const [tag, setTag] = useState(null);         // { x, y, yds } tap answer
   const [gridOpen, setGridOpen] = useState(false);
   const imgRef = useRef(null);
@@ -73,6 +73,8 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
     const geo = fit.toGeo(px, py);
     const y = Math.round(yardsBetween(me, geo) || 0);
     setTag({ left: relX * 100, top: relY * 100, yds: y });
+    const remaining = green?.center ? Math.round(yardsBetween(geo, green.center) || 0) : null;
+    onHazTap?.({ carryYds: y, remainingYds: remaining });
     clearTimeout(tagTimer.current);
     tagTimer.current = setTimeout(() => setTag(null), 2600);
   };

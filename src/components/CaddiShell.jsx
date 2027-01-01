@@ -9,7 +9,7 @@ const PERSONA_KEY = "toto-caddi-persona"; // storage keys keep legacy prefix
 // stage (card / course / green) is never covered. `context()` grounds every
 // message in what the screen knows; `onLocal` lets the host screen answer
 // navigation ("show me the green") instantly without a round trip.
-export default function CaddiShell({ context, onLocal, placeholder = "Ask your caddie…" }) {
+export default function CaddiShell({ context, onLocal, placeholder = "Ask your caddie…", bus }) {
   const api = useApi();
   const [persona, setPersona] = useState(() => {
     try { return localStorage.getItem(PERSONA_KEY) || "needle"; } catch { return "needle"; }
@@ -27,6 +27,25 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
   }, [msgs, openFeed]);
+
+  // The nudge bus: the screen pushes proactive lines in here. Two ignored
+  // nudges in a row and cAddi goes quiet until the player speaks again.
+  const pendingNudge = useRef(null);
+  const ignored = useRef(0);
+  useEffect(() => {
+    if (!bus) return;
+    bus.current = {
+      say: (text, eventId) => {
+        if (pendingNudge.current) ignored.current += 1;
+        pendingNudge.current = eventId ? { id: eventId, ts: Date.now() } : null;
+        setMsgs((m) => [...m, { role: "assistant", content: text }]);
+        setOpenFeed(true);
+        speak(text);
+      },
+      muted: () => ignored.current >= 2,
+    };
+    return () => { bus.current = null; };
+  });
 
   const speak = (text) => {
     if (!status.voice) return;
@@ -54,6 +73,11 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
     if (!t || busy) return;
     setInput("");
     setOpenFeed(true);
+    // the player engaged: close the learning loop, lift any mute
+    if (pendingNudge.current && Date.now() - pendingNudge.current.ts < 90000)
+      api(`/api/caddi/event/${pendingNudge.current.id}/responded`, { method: "POST" }).catch(() => {});
+    pendingNudge.current = null;
+    ignored.current = 0;
     // screen-level intents (switch the stage) answer instantly, on the house
     const local = onLocal?.(t);
     if (local) {
