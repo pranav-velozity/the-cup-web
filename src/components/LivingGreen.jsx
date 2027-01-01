@@ -70,9 +70,11 @@ function bakeTexture(grid) {
   ctx.putImageData(img, 0, 0);
   // faint etched contours
   const interval = Math.max(3, Math.round((hmax - hmin) / 11));
-  ctx.strokeStyle = "rgba(10,28,16,.20)";
-  ctx.lineWidth = 1.2;
-  for (let Lv = hmin + interval; Lv < hmax; Lv += interval) {
+  let li = 0;
+  for (let Lv = hmin + interval; Lv < hmax; Lv += interval, li++) {
+    const major = li % 3 === 2;
+    ctx.strokeStyle = major ? "rgba(8,24,14,.45)" : "rgba(8,24,14,.3)";
+    ctx.lineWidth = major ? 2.6 : 1.7;
     ctx.beginPath();
     for (const s of contourSegments(grid, Lv)) {
       ctx.moveTo(s.x1 * W, s.y1 * H);
@@ -316,16 +318,45 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     const w = world.current, st = stateRef.current;
     if (!w || !dims) return;
     const g = new THREE.Group();
-    const pts = [];
-    for (let i = 0; i <= 24; i++) {
-      const u = dims.lineA.u + (dims.lineB.u - dims.lineA.u) * (i / 24);
-      const v = dims.lineA.v + (dims.lineB.v - dims.lineA.v) * (i / 24);
-      pts.push(st.toWorld(u, v, 0.045));
-    }
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.5 }));
-    line.renderOrder = 2;
-    g.add(line);
+    // a measurement, not just a line: draped rule + end ticks + a number chip
+    const mkChip = (text) => {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 112;
+      const x = c.getContext("2d");
+      x.fillStyle = "rgba(255,253,246,.96)";
+      x.strokeStyle = "#E7CD86"; x.lineWidth = 5;
+      x.beginPath(); x.roundRect(10, 14, 236, 84, 26); x.fill(); x.stroke();
+      x.fillStyle = "#221D13"; x.font = "700 48px system-ui, sans-serif";
+      x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillText(text, 128, 58);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+      sp.scale.set(2.5, 1.1, 1);
+      sp.renderOrder = 6;
+      return sp;
+    };
+    const mkDim = (uvA, uvB, label) => {
+      const pts = [];
+      for (let i = 0; i <= 24; i++) {
+        const u = uvA.u + (uvB.u - uvA.u) * (i / 24);
+        const v = uvA.v + (uvB.v - uvA.v) * (i / 24);
+        pts.push(st.toWorld(u, v, 0.06));
+      }
+      const mat = new THREE.LineBasicMaterial({ color: 0x221D13, transparent: true, opacity: 0.6 });
+      g.add(Object.assign(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat), { renderOrder: 3 }));
+      const A = pts[0], B = pts[pts.length - 1];
+      const dir = B.clone().sub(A).setY(0).normalize();
+      const perp = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(0.6);
+      for (const E of [A, B]) {
+        const t1 = E.clone().add(perp), t2 = E.clone().sub(perp);
+        g.add(Object.assign(new THREE.Line(new THREE.BufferGeometry().setFromPoints([t1, t2]), mat.clone()), { renderOrder: 3 }));
+      }
+      const chip = mkChip(label);
+      chip.position.copy(A.clone().lerp(B, 0.16).add(new THREE.Vector3(0, 1.1, 0)));
+      g.add(chip);
+    };
+    mkDim(dims.lineA, dims.lineB, `${dims.widthYds} yd`);   // widest cross-section
+    mkDim(dims.depthA, dims.depthB, `${dims.depthYds} yd`); // depth, alongside the green
     // the walk-in: a gold arrow just off the front edge, pointing into the green
     const dirW = new THREE.Vector3(Math.sin(dims.approachRad), 0, -Math.cos(dims.approachRad));
     const arrow = new THREE.Group();

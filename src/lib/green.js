@@ -198,7 +198,7 @@ export function greenDims(grid, approachDeg) {
   const p = { x: Math.cos(b), y: Math.sin(b) };   // across it
   const sx = grid.cellM.x, sy = grid.cellM.y;
   const pts = [];
-  let smin = Infinity, smax = -Infinity;
+  let smin = Infinity, smax = -Infinity, wmin = Infinity, wmax = -Infinity;
   for (let r = 0; r < grid.rows; r++)
     for (let c = 0; c < grid.cols; c++) {
       if (!grid.onGreenCell(r, c)) continue;
@@ -207,6 +207,8 @@ export function greenDims(grid, approachDeg) {
       pts.push({ s, w });
       if (s < smin) smin = s;
       if (s > smax) smax = s;
+      if (w < wmin) wmin = w;
+      if (w > wmax) wmax = w;
     }
   if (!pts.length || smax - smin < 1) return null;
   const BINS = 36, span = smax - smin;
@@ -226,15 +228,28 @@ export function greenDims(grid, approachDeg) {
   const spanX = sx * (grid.cols - 1), spanY = sy * (grid.rows - 1);
   const toUV = (s, w) => ({ u: (d.x * s + p.x * w) / spanX, v: (d.y * s + p.y * w) / spanY });
   const sStar = smin + ((best + 0.5) / BINS) * span;
+  // the depth chord runs front-to-back through the widest point, so the two
+  // measures cross exactly where the green is widest
+  const wStar = (bins[best].lo + bins[best].hi) / 2;
+  let sLo = Infinity, sHi = -Infinity;
+  for (const q of pts) {
+    if (Math.abs(q.w - wStar) <= Math.max(sx, sy)) {
+      if (q.s < sLo) sLo = q.s;
+      if (q.s > sHi) sHi = q.s;
+    }
+  }
+  if (!isFinite(sLo)) { sLo = smin; sHi = smax; }
   // the fairway entry: the middle of the front edge, half a cell behind it
   const front = pts.filter((q) => q.s < smin + Math.max(sx, sy) * 1.6);
   const frontW = front.reduce((a, q) => a + q.w, 0) / (front.length || 1);
   return {
-    depthYds: Math.round(span * 1.09361),
+    depthYds: Math.round((sHi - sLo) * 1.09361),
     widthYds: Math.round(bw * 1.09361),
     lineA: toUV(sStar, bins[best].lo),
     lineB: toUV(sStar, bins[best].hi),
     entryUV: toUV(smin - 1.2, frontW),
+    depthA: toUV(sLo, wStar),
+    depthB: toUV(sHi, wStar),
     approachRad: b,
   };
 }
