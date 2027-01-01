@@ -73,7 +73,7 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
           <button key={label} className={`puttchip mini${stimp === s ? " on" : ""}`}
             style={{ width: "auto", padding: "0 9px" }} onClick={() => setStimp(s)}>{label}</button>
         ))}
-        <span style={{ fontSize: 10 }}>grains drift downhill</span>
+        <span style={{ fontSize: 10 }}>water runs downhill at green speed</span>
         <button className="honorbtn" style={{ marginLeft: "auto", padding: "4px 10px", fontSize: 11 }}
           onClick={() => setPlacing(placing === "pin" ? "ball" : "pin")}>
           {placing === "pin" ? "Tap to set the pin" : "Move pin"}
