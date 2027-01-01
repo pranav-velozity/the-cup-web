@@ -1,23 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { useApi, API_BASE } from "../api.js";
-import { useAuth } from "@clerk/clerk-react";
+import { useApi } from "../api.js";
+import { useCaddiVoice, useCaddiStatus } from "../lib/voice.js";
 import { Wordmark } from "../components.jsx";
 
 const PERSONA_KEY = "toto-caddi-persona"; // storage keys keep legacy prefix
-const VOICE_KEY = "toto-caddi-voice";     // "1" = cAddi speaks replies
 
-// Tiny silent mp3 — played once inside a user gesture so iOS lets us play
-// the real audio that arrives async from the server afterwards.
-const SILENCE = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
 
 // cAddi — the conversational caddie. Floating orb opens a frosted sheet;
 // `context()` supplies live numbers (hole, distances, wind, score state)
 // with every message, so the advice is grounded, not generic.
-let statusMemo = null; // one status check per session, not per screen
-
 export default function CaddiSheet({ context, header }) {
   const api = useApi();
-  const { getToken } = useAuth();
   const [open, setOpen] = useState(false);
   const [available, setAvailable] = useState(null);
   const [persona, setPersona] = useState(() => {
@@ -26,85 +19,32 @@ export default function CaddiSheet({ context, header }) {
   const [msgs, setMsgs] = useState([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [voiceReady, setVoiceReady] = useState(false); // server has a TTS key
-  const [voiceOn, setVoiceOn] = useState(() => {
-    try { return (localStorage.getItem(VOICE_KEY) ?? "1") === "1"; } catch { return true; }
-  });
-  const [listening, setListening] = useState(false);
   const logRef = useRef(null);
-  const audioRef = useRef(null);
-  const recRef = useRef(null);
   const autoLoop = useRef(false);
+  const status = useCaddiStatus(api);
+  const voiceReady = status.voice;
+  const { srSupported, listening, startListening: vStart, stopListening, voiceOn, setVoiceOn,
+          speak: vSpeak, primeAudio, stopSpeaking } = useCaddiVoice();
 
-  const SR = typeof window !== "undefined" ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
-
-  useEffect(() => {
-    if (!statusMemo) statusMemo = api("/api/caddi/status").catch(() => { statusMemo = null; return {}; });
-    statusMemo.then((s) => { setAvailable(!!s.configured); setVoiceReady(!!s.voice); });
-  }, [api]);
-  useEffect(() => () => { recRef.current?.abort?.(); audioRef.current?.pause?.(); }, []);
+  useEffect(() => { if (status.known) setAvailable(status.configured); }, [status]);
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
   }, [msgs, open]);
 
-  // One primed audio element per sheet — created inside a tap so iOS
-  // allows the async replies to play through it later.
-  const primeAudio = () => {
-    if (!audioRef.current) {
-      audioRef.current = new Audio(SILENCE);
-      audioRef.current.play().catch(() => {});
-    }
-  };
-  const stopSpeaking = () => { try { audioRef.current?.pause(); } catch { /* fine */ } };
-
-  const speak = async (text) => {
-    if (!voiceOn || !voiceReady || !audioRef.current) return;
-    try {
-      const token = await getToken();
-      const r = await fetch(`${API_BASE}/api/caddi/speak`, {
-        method: "POST",
-        headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ text }),
-      });
-      if (!r.ok) return;
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob);
-      const a = audioRef.current;
-      a.src = url;
-      a.onended = () => {
-        URL.revokeObjectURL(url);
-        // the conversation window: cAddi finished talking — listen again.
-        if (autoLoop.current && SR) startListening(true);
-      };
-      await a.play().catch(() => {});
-    } catch { /* voice is best-effort */ }
+  const speak = (text) => {
+    if (!voiceReady) return;
+    vSpeak(text, { onEnded: (played) => {
+      if (played && autoLoop.current && srSupported) startListening(true);
+    } });
   };
 
   const startListening = (auto = false) => {
-    if (!SR || listening) return;
-    primeAudio(); stopSpeaking();
-    const rec = new SR();
-    recRef.current = rec;
-    rec.lang = "en-US";
-    rec.interimResults = true;
-    rec.continuous = false;
-    let finalText = "";
-    let timer = setTimeout(() => rec.stop(), auto ? 30000 : 15000); // the 30s window
-    rec.onresult = (e) => {
-      let t = "";
-      for (const r of e.results) t += r[0].transcript;
-      setInput(t);
-      if (e.results[e.results.length - 1].isFinal) finalText = t;
-    };
-    rec.onerror = () => { setListening(false); clearTimeout(timer); };
-    rec.onend = () => {
-      setListening(false); clearTimeout(timer);
-      const t = finalText.trim();
-      if (t) { autoLoop.current = true; send(t); }
-      else autoLoop.current = false;  // silence ends the window
-    };
-    setListening(true);
-    try { rec.start(); } catch { setListening(false); }
+    vStart({ auto,
+      onInterim: (t) => setInput(t),
+      onFinal: (t) => {
+        if (t) { autoLoop.current = true; send(t); }
+        else autoLoop.current = false;
+      } });
   };
 
   const setPersonaSafe = (p) => {
@@ -148,8 +88,7 @@ export default function CaddiSheet({ context, header }) {
             <Wordmark size={16} />
             {voiceReady && (
               <button className={`cvoice${voiceOn ? " on" : ""}`} title={voiceOn ? "cAddi speaks — tap to mute" : "Voice off"}
-                onClick={() => { const v = !voiceOn; setVoiceOn(v); primeAudio(); if (!v) { stopSpeaking(); autoLoop.current = false; }
-                  try { localStorage.setItem(VOICE_KEY, v ? "1" : "0"); } catch { /* fine */ } }}>
+                onClick={() => { const v = !voiceOn; primeAudio(); setVoiceOn(v); if (!v) autoLoop.current = false; }}>
                 {voiceOn ? "\uD83D\uDD0A" : "\uD83D\uDD07"}
               </button>
             )}
@@ -179,9 +118,9 @@ export default function CaddiSheet({ context, header }) {
             {busy && <div className="bub c thinking">…</div>}
           </div>
           <div className="cinput">
-            {SR && (
+            {srSupported && (
               <button className={`cmic${listening ? " live" : ""}`} aria-label="Talk to cAddi"
-                onClick={() => (listening ? recRef.current?.stop() : startListening())}>
+                onClick={() => (listening ? stopListening() : startListening())}>
                 {listening ? "●" : "\uD83C\uDF99"}
               </button>
             )}

@@ -1,3 +1,78 @@
+  // The concierge conversation: cAddi asks back until the draft is ready;
+  // a finished draft is a card you TAP to open the pre-filled screen.
+  const routeAction = (a) => {
+    if (!a) return;
+    if (a.action === "create_tournament") go("create", { params: { prefill: a } });
+    else if (a.action === "quick_round") go("round", { params: { courseQuery: a.courseQuery } });
+    else if (a.action === "join") go("join", { params: { code: a.code } });
+    else if (a.action === "watch") go("board", { code: a.code });
+    else if (a.action === "open_groups") go("groups");
+  };
+
+  const send = async (text) => {
+    const t = (text ?? ask).trim();
+    if (!t || askBusy) return;
+    setAsk(""); setAskBusy(true);
+    const next = [...convo, { role: "user", content: t }];
+    setConvo(next);
+    try {
+      const persona = (() => { try { return localStorage.getItem("toto-caddi-persona") || "needle"; } catch { return "needle"; } })();
+      const out = await api("/api/caddi/converse", {
+        method: "POST",
+        body: JSON.stringify({ messages: next.map((m) => ({ role: m.role, content: m.content })), draft, persona }),
+      });
+      setDraft(out.draft || {});
+      // Codes route straight through — no card needed for "join 48213".
+      if (out.complete && (out.action?.action === "join" || out.action?.action === "watch")) {
+        setConvo((c) => [...c, { role: "assistant", content: out.say }]);
+        routeAction(out.action);
+      } else {
+        setConvo((c) => [...c, { role: "assistant", content: out.say, action: out.complete ? out.action : null }]);
+        if (status.voice) speak(out.say, { onEnded: (played) => {
+          if (played && autoLoop.current && srSupported && !out.complete) listen(true);
+        } });
+      }
+    } catch (e) {
+      setConvo((c) => [...c, { role: "assistant",
+        content: e.message?.includes("configured")
+          ? "My brain isn't plugged in yet — the buttons below still work."
+          : "One second — didn't catch that. Try again." }]);
+      autoLoop.current = false;
+    }
+    setAskBusy(false);
+  };
+
+  const listen = (auto = false) => {
+    startListening({ auto,
+      onInterim: (t) => setAsk(t),
+      onFinal: (t) => { if (t) { autoLoop.current = true; send(t); } else autoLoop.current = false; } });
+  };
+
+  const draftCard = (a) => {
+    if (!a) return null;
+    if (a.action === "create_tournament") {
+      const days = (a.days || []).map((d, i) =>
+        `Day ${i + 1}: ${d.scoring === "stroke" ? "Stroke" : "Match"} · ${d.format === "scramble" ? "Scramble" : "Singles"}${d.count ? ` · ${d.count}` : ""}`);
+      return (
+        <button className="draftcard" onClick={() => routeAction(a)}>
+          <b>🏆 {a.name || "New tournament"}</b>
+          {(a.teamA || a.teamB) && <p>{a.teamA || "Team A"} vs {a.teamB || "Team B"}</p>}
+          {days.map((d) => <p key={d}>{d}</p>)}
+          <span className="draftgo">Open setup — everything's filled in ›</span>
+        </button>
+      );
+    }
+    if (a.action === "quick_round") {
+      return (
+        <button className="draftcard" onClick={() => routeAction(a)}>
+          <b>⛳ Quick round{a.courseQuery ? ` · ${a.courseQuery}` : ""}</b>
+          <span className="draftgo">Tee off ›</span>
+        </button>
+      );
+    }
+    return null;
+  };
+
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useUser } from "@clerk/clerk-react";
 import { useApi, useRoundsApi, useGroupsApi } from "../api.js";
@@ -5,6 +80,7 @@ import { useNav } from "../store.jsx";
 import { Spinner, Wordmark } from "../components.jsx";
 import InstallPrompt, { InstallButton } from "../components/InstallPrompt.jsx";
 import { getRecent } from "../lib/recent.js";
+import { useCaddiVoice, useCaddiStatus } from "../lib/voice.js";
 import { soundOn, setSoundOn } from "../lib/sound.js";
 import { hasUnseen } from "./Notifications.jsx";
 import { enablePush, notifGranted } from "../lib/push.js";
@@ -62,9 +138,21 @@ export default function Home() {
   const [snd, setSnd] = useState(soundOn());
   const [ask, setAsk] = useState("");
   const [askBusy, setAskBusy] = useState(false);
-  const [cline, setCline] = useState(null);   // cAddi's one-line reply
+  const [convo, setConvo] = useState([]);     // the concierge conversation
+  const [draft, setDraft] = useState({});     // the growing setup draft
+  const autoLoop = useRef(false);
+  const padRef = useRef(null);
+  const status = useCaddiStatus(api);
+  const { srSupported, listening, startListening, stopListening, voiceOn, setVoiceOn,
+          speak, primeAudio } = useCaddiVoice();
   const recent = getRecent()[0] || null;
   const first = user?.firstName || "there";
+  const hour = new Date().getHours();
+  const daypart = hour < 5 ? "Evening" : hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+
+  useEffect(() => {
+    padRef.current?.scrollTo?.({ top: padRef.current.scrollHeight, behavior: "smooth" });
+  }, [convo]);
 
   const toggleSound = () => { const v = !snd; setSoundOn(v); setSnd(v); };
 
@@ -160,7 +248,7 @@ export default function Home() {
           <img src="/icons/logo.png" alt="cAddi" className="barlogo" />
         </div>
       </div>
-      <div className="pad">
+      <div className="pad" ref={padRef}>
         <InstallPrompt />
 
         {/* one smart hero: the live thing, else a quick round */}
@@ -184,20 +272,8 @@ export default function Home() {
           </button>
         )}
 
-        {/* the cAddi bar — the front door */}
-        {cline && <div className="homecline"><span className="homecline-name"><Wordmark size={11} /></span> {cline}</div>}
-        <div className="caddibar">
-          <span className="caddibar-orb">✦</span>
-          <input placeholder={"Tell cAddi — \u201cround at Twin Creeks\u201d, \u201cset up a tournament\u201d, a code\u2026"}
-            value={ask} enterKeyHint="go" onChange={(e) => setAsk(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && send()} />
-          <button className="csend" style={{ width: 38, height: 38 }} onClick={send} disabled={askBusy || !ask.trim()}>{askBusy ? "…" : "↑"}</button>
-        </div>
-        <div className="homechips">
-          {recent && <button className="honorbtn" onClick={() => go("round")}>⛳ Quick round</button>}
-          <button className="honorbtn" onClick={() => go("create")}>🏆 Tournament</button>
-          <button className="honorbtn" onClick={() => go("join")}>Join a code</button>
-        </div>
+        {/* cAddi opens the conversation */}
+        <div className="homecline"><span className="homecline-name"><Wordmark size={11} /></span> {daypart}, {first}.{recent ? ` ${recent.name} is live —` : ""} what are we playing?</div>
 
         {/* one list to rule them all */}
         <div className="lab" style={{ marginTop: 20 }}>Your golf</div>
@@ -220,6 +296,18 @@ export default function Home() {
               ))
           )}
 
+        {convo.length > 0 && (
+          <div className="homeconvo">
+            {convo.map((m, i) => (
+              <div key={i}>
+                <div className={`bub ${m.role === "user" ? "me" : "c"}`}>{m.content}</div>
+                {m.action && draftCard(m.action)}
+              </div>
+            ))}
+            {askBusy && <div className="bub c thinking">…</div>}
+          </div>
+        )}
+
         <InstallButton />
 
         <div style={{ textAlign: "center", marginTop: 28, marginBottom: 4 }}>
@@ -228,7 +316,34 @@ export default function Home() {
             Designed by Pranav
             <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, #D9C38A, transparent)" }} />
           </div>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v4.7</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v4.8</div>
+        </div>
+      </div>
+
+      {/* the concierge dock — talk or type, thumb height */}
+      <div className="homedock">
+        <div className="homechips" style={{ marginTop: 0, marginBottom: 8 }}>
+          <button className="honorbtn" onClick={() => go("round")}>⛳ Quick round</button>
+          <button className="honorbtn" onClick={() => go("create")}>🏆 Tournament</button>
+          <button className="honorbtn" onClick={() => go("join")}>Join a code</button>
+          {status.voice && (
+            <button className="cvoice" style={{ marginLeft: "auto" }} onClick={() => { primeAudio(); setVoiceOn(!voiceOn); if (voiceOn) autoLoop.current = false; }}>
+              {voiceOn ? "\uD83D\uDD0A" : "\uD83D\uDD07"}
+            </button>
+          )}
+        </div>
+        <div className="caddibar" style={{ marginTop: 0 }}>
+          {srSupported && status.configured && (
+            <button className={`cmic${listening ? " live" : ""}`} style={{ width: 38, height: 38, fontSize: 14 }}
+              aria-label="Talk to cAddi" onClick={() => (listening ? stopListening() : listen())}>
+              {listening ? "●" : "\uD83C\uDF99"}
+            </button>
+          )}
+          <input placeholder={listening ? "Listening…" : "Tell cAddi — a round, a tournament, a code…"}
+            value={ask} enterKeyHint="go" onChange={(e) => setAsk(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { autoLoop.current = false; primeAudio(); send(); } }} />
+          <button className="csend" style={{ width: 38, height: 38 }}
+            onClick={() => { autoLoop.current = false; primeAudio(); send(); }} disabled={askBusy || !ask.trim()}>↑</button>
         </div>
       </div>
     </div>
