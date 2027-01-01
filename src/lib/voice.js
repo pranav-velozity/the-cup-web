@@ -64,7 +64,11 @@ export function useCaddiVoice() {
       const url = URL.createObjectURL(await r.blob());
       const a = audioRef.current;
       a.src = url;
-      a.onended = () => { URL.revokeObjectURL(url); onEnded?.(true); };
+      a.onended = () => {
+        URL.revokeObjectURL(url);
+        try { a.pause(); a.removeAttribute("src"); a.load(); } catch { /* fine */ }
+        onEnded?.(true);
+      };
       await a.play().catch(() => onEnded?.(false));
     } catch { onEnded?.(false); }
   }, [voiceOn, getToken]);
@@ -73,22 +77,34 @@ export function useCaddiVoice() {
   const startListening = useCallback(({ auto = false, onInterim, onFinal } = {}) => {
     if (!SR || listening) return;
     primeAudio(); stopSpeaking();
+    // after TTS playback iOS needs a beat to release the audio session,
+    // or the mic starts "listening" to nothing
+    if (auto && !startListening._settled) {
+      startListening._settled = true;
+      setTimeout(() => { startListening._settled = false; startListening({ auto, onInterim, onFinal }); }, 600);
+      return;
+    }
     const rec = new SR();
     recRef.current = rec;
     rec.lang = "en-US";
     rec.interimResults = true;
     rec.continuous = false;
-    let finalText = "";
-    const timer = setTimeout(() => { try { rec.stop(); } catch { /* fine */ } }, auto ? 30000 : 15000);
+    let finalText = "", heard = false;
+    const timer = setTimeout(() => { try { rec.stop(); } catch { /* fine */ } }, auto ? 12000 : 15000);
+    // auto mode: if the mic hears NOTHING in 7s it's a dead iOS session —
+    // stop cleanly so the mic button is tappable instead of fake-listening
+    const deadTimer = auto ? setTimeout(() => { if (!heard) { try { rec.stop(); } catch { /* fine */ } } }, 7000) : null;
     rec.onresult = (e) => {
+      heard = true;
       let t = "";
       for (const r of e.results) t += r[0].transcript;
       onInterim?.(t);
       if (e.results[e.results.length - 1].isFinal) finalText = t;
     };
-    rec.onerror = () => { setListening(false); clearTimeout(timer); };
+    rec.onerror = () => { setListening(false); clearTimeout(timer); if (deadTimer) clearTimeout(deadTimer); };
     rec.onend = () => {
       setListening(false); clearTimeout(timer);
+      if (deadTimer) clearTimeout(deadTimer);
       onFinal?.(finalText.trim());
     };
     setListening(true);
