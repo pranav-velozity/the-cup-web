@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { yardsBetween, bearingBetween, fitPixelToGeo, playsLike, windForHole } from "../lib/geo.js";
+import { yardsBetween, bearingBetween, fitPixelToGeo, playsLike, windForHole, riseToGreen } from "../lib/geo.js";
 
 const PIN_POSITIONS = [
   ["back-left", "back-center", "back-right"],
@@ -59,7 +59,9 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
   const dF = green?.front ? dist(green.front) : null;
   const dB = green?.back ? dist(green.back) : null;
   const shotBearing = me && green?.center ? bearingBetween(me, green.center) : null;
-  const plays = dC != null && w ? playsLike(dC, w.speedMph, w.fromDeg, shotBearing) : null;
+  const riseFt = riseToGreen(hole, me);
+  const plays = dC != null && (w || riseFt != null)
+    ? playsLike(dC, w?.speedMph, w?.fromDeg, shotBearing, riseFt) : null;
 
   const tap = (e) => {
     if (!fit || !imgRef.current || !me) return;
@@ -121,7 +123,7 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
           {dB != null && <div className="railrow"><b>{dB}</b><span>BACK</span></div>}
           {dF != null && <div className="railrow"><b>{dF}</b><span>FRONT</span></div>}
           {plays && plays.yards !== dC && (
-            <div className="railrow plays"><b>{plays.yards}{plays.head > 0 ? "▲" : "▼"}</b><span>PLAYS</span></div>
+            <div className="railrow plays"><b>{plays.yards}{plays.head > 0 ? "▲" : plays.head < 0 ? "▼" : ""}</b><span>PLAYS{plays.slopeYds ? (plays.slopeYds > 0 ? ` · ↗ +${plays.slopeYds}` : ` · ↘ ${plays.slopeYds}`) : ""}</span></div>
           )}
           {w && (
             <div className="windchip">

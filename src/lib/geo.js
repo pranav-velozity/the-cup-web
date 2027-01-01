@@ -63,13 +63,36 @@ export function fitPixelToGeo(anchors) {
 
 // Plays-like: a deliberately simple wind model, labelled as approximate.
 // Headwind ~1%/mph, tailwind ~0.5%/mph (head hurts about twice what tail helps).
-export function playsLike(distanceYds, windMph, windFromDeg, shotBearingDeg) {
+export function playsLike(distanceYds, windMph, windFromDeg, shotBearingDeg, riseFt) {
   if (!Number.isFinite(distanceYds)) return null;
-  if (!Number.isFinite(windMph) || !Number.isFinite(windFromDeg) || !Number.isFinite(shotBearingDeg))
-    return { yards: Math.round(distanceYds), head: 0 };
-  const head = windMph * Math.cos(rad(windFromDeg - shotBearingDeg)); // + = into you
-  const factor = head >= 0 ? 1 + 0.01 * head : 1 + 0.005 * head;
-  return { yards: Math.round(distanceYds * factor), head: Math.round(head) };
+  let head = 0, windYds = 0;
+  if (Number.isFinite(windMph) && Number.isFinite(windFromDeg) && Number.isFinite(shotBearingDeg)) {
+    head = windMph * Math.cos(rad(windFromDeg - shotBearingDeg)); // + = into you
+    windYds = distanceYds * (head >= 0 ? 0.01 * head : 0.005 * head);
+  }
+  // the caddie rule: rise in feet / 3 = yards to add uphill; downhill gives
+  // back ~80% of that. Deltas inside +-2ft are noise, not slope.
+  let slopeYds = 0;
+  if (Number.isFinite(riseFt) && Math.abs(riseFt) > 2)
+    slopeYds = riseFt > 0 ? riseFt / 3 : (riseFt / 3) * 0.8;
+  return { yards: Math.round(distanceYds + windYds + slopeYds),
+           head: Math.round(head), slopeYds: Math.round(slopeYds) };
+}
+
+// Elevation change (ft) from where you stand to this hole's green, using
+// the pack's elevation samples: your height is the nearest sample's.
+export function riseToGreen(hole, me) {
+  const el = hole?.elevation?.samples;
+  if (!Array.isArray(el) || !el.length || !me) return null;
+  const green = el.find((s) => s.kind === "green");
+  if (!green) return null;
+  let best = null, bd = Infinity;
+  for (const s of el) {
+    const d = yardsBetween(me, { latitude: s.lat, longitude: s.lng });
+    if (d != null && d < bd) { bd = d; best = s; }
+  }
+  if (!best || best.kind === "green") return null;
+  return Math.round((green.ft - best.ft) * 10) / 10;
 }
 
 // Pull a per-hole wind out of whatever shape get_round_wind returns.

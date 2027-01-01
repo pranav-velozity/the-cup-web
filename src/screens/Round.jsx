@@ -4,7 +4,7 @@ import CourseView from "../components/CourseView.jsx";
 import GreenView from "../components/GreenView.jsx";
 import { onGreen, greenGrid, greenDims, pinDims } from "../lib/green.js";
 import CaddiShell from "../components/CaddiShell.jsx";
-import { windForHole, playsLike, bearingBetween } from "../lib/geo.js";
+import { windForHole, playsLike, bearingBetween, riseToGreen } from "../lib/geo.js";
 import { yardsBetween } from "../lib/geo.js";
 import { useNav } from "../store.jsx";
 import { Bar, Spinner } from "../components.jsx";
@@ -266,7 +266,9 @@ export default function Round() {
       if (w) {
         ctx.wind = w;
         const b = me && green.center ? bearingBetween(me, green.center) : null;
-        const p = ctx.distances.toCenter != null ? playsLike(ctx.distances.toCenter, w.speedMph, w.fromDeg, b) : null;
+        const rise = riseToGreen(packHole, me);
+        if (rise != null) ctx.riseToGreenFt = rise;
+        const p = ctx.distances.toCenter != null ? playsLike(ctx.distances.toCenter, w.speedMph, w.fromDeg, b, rise) : null;
         if (p) ctx.playsLike = p.yards;
       }
       if (pins[sel + 1]) ctx.pin = pins[sel + 1];
