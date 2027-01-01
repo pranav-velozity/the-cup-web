@@ -198,7 +198,7 @@ export function greenDims(grid, approachDeg) {
   const p = { x: Math.cos(b), y: Math.sin(b) };   // across it
   const sx = grid.cellM.x, sy = grid.cellM.y;
   const pts = [];
-  let smin = Infinity, smax = -Infinity, wmin = Infinity, wmax = -Infinity;
+  let smin = Infinity, smax = -Infinity, wmin = Infinity, wmax = -Infinity, sSum = 0, wSum = 0;
   for (let r = 0; r < grid.rows; r++)
     for (let c = 0; c < grid.cols; c++) {
       if (!grid.onGreenCell(r, c)) continue;
@@ -209,6 +209,7 @@ export function greenDims(grid, approachDeg) {
       if (s > smax) smax = s;
       if (w < wmin) wmin = w;
       if (w > wmax) wmax = w;
+      sSum += s; wSum += w;
     }
   if (!pts.length || smax - smin < 1) return null;
   const BINS = 36, span = smax - smin;
@@ -248,6 +249,7 @@ export function greenDims(grid, approachDeg) {
     lineA: toUV(sStar, bins[best].lo),
     lineB: toUV(sStar, bins[best].hi),
     entryUV: toUV(smin - 1.2, frontW),
+    centerUV: toUV(sSum / pts.length, wSum / pts.length),
     depthA: toUV(sLo, wStar),
     depthB: toUV(sHi, wStar),
     approachRad: b,

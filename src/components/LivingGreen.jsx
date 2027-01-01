@@ -363,16 +363,17 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
       }
     };
     if (pdims) {
-      mkBeacon(pdims.frontUV, 0xF5BD25, `${pdims.onYds} on`, 0);
-      mkBeacon(pdims.backUV, 0xF5BD25, `${pdims.behindYds} back`, 0.33);
+      mkBeacon(pdims.frontUV, 0xB9503C, `${pdims.onYds} on`, 0);
+      mkBeacon(pdims.backUV, 0xB9503C, `${pdims.behindYds} back`, 0.33);
       if (pdims.leftUV) mkBeacon(pdims.leftUV, 0xB9503C, null, 0.66);
       if (pdims.rightUV) mkBeacon(pdims.rightUV, 0xB9503C, `${pdims.acrossYds} wide`, 0.66);
     } else {
-      mkBeacon(dims.depthA, 0xFFFDF6, null, 0);
-      mkBeacon(dims.depthB, 0xFFFDF6, `${dims.depthYds} deep`, 0);
+      mkBeacon(dims.depthA, 0xB9503C, null, 0);
+      mkBeacon(dims.depthB, 0xB9503C, `${dims.depthYds} deep`, 0);
       mkBeacon(dims.lineA, 0xB9503C, null, 0.5);
       mkBeacon(dims.lineB, 0xB9503C, `${dims.widthYds} wide`, 0.5);
     }
+    if (dims.centerUV) mkBeacon(dims.centerUV, 0xFFFDF6, "middle", 0.5);
     // the walk-in: a gold arrow just off the front edge, pointing into the green
     const dirW = new THREE.Vector3(Math.sin(dims.approachRad), 0, -Math.cos(dims.approachRad));
     const arrow = new THREE.Group();
