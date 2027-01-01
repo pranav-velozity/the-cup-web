@@ -374,7 +374,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
         pts.push(p2);
       }
       const arc = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.4 }));
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.65 }));
       arc.renderOrder = 4;
       g.add(arc);
     };
