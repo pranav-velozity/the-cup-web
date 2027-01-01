@@ -60,7 +60,7 @@ export function useCaddiVoice() {
         headers: { "content-type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ text }),
       });
-      if (!r.ok) { onEnded?.(false); return; }
+      if (!r.ok) { console.warn("[caddi voice] speak refused:", r.status, await r.text().catch(() => "")); onEnded?.(false); return; }
       const url = URL.createObjectURL(await r.blob());
       const a = audioRef.current;
       a.src = url;

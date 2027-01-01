@@ -311,11 +311,6 @@ export default function Home() {
         <InstallButton />
 
         <div style={{ textAlign: "center", marginTop: 28, marginBottom: 4 }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#B68A2E", fontWeight: 700, fontSize: 12.5, letterSpacing: ".03em" }}>
-            <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, transparent, #D9C38A)" }} />
-            Designed by Pranav
-            <span style={{ height: 1, width: 22, background: "linear-gradient(90deg, #D9C38A, transparent)" }} />
-          </div>
           <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v5.0</div>
         </div>
       </div>

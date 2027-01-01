@@ -85,8 +85,10 @@ function bakeTexture(grid) {
   return tex;
 }
 
-export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, onSolve }) {
+export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, onSolve, fill }) {
   const hostRef = useRef(null);
+  const fillRef = useRef(fill);
+  fillRef.current = fill;
   const world = useRef(null);   // three objects
   const stateRef = useRef({});  // mutable frame state
 
@@ -224,7 +226,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
 
     const size = () => {
       const w = host.clientWidth || 340;
-      const h = Math.round(w * 0.82);
+      const h = fillRef.current ? (host.clientHeight || Math.round(w * 0.82)) : Math.round(w * 0.82);
       renderer.setSize(w, h);
       cam.aspect = w / h;
       cam.updateProjectionMatrix();
