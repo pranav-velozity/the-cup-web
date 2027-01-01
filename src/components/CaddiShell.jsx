@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState } from "react";
+import { useApi } from "../api.js";
+import { useCaddiVoice, useCaddiStatus } from "../lib/voice.js";
+
+const PERSONA_KEY = "toto-caddi-persona"; // storage keys keep legacy prefix
+
+// cAddi as the room, not a drawer. A permanent dock at the bottom of the
+// screen; the conversation floats in above it and collapses away, so the
+// stage (card / course / green) is never covered. `context()` grounds every
+// message in what the screen knows; `onLocal` lets the host screen answer
+// navigation ("show me the green") instantly without a round trip.
+export default function CaddiShell({ context, onLocal, placeholder = "Ask your caddie…" }) {
+  const api = useApi();
+  const [persona, setPersona] = useState(() => {
+    try { return localStorage.getItem(PERSONA_KEY) || "needle"; } catch { return "needle"; }
+  });
+  const [msgs, setMsgs] = useState([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [openFeed, setOpenFeed] = useState(true);
+  const logRef = useRef(null);
+  const autoLoop = useRef(false);
+  const status = useCaddiStatus(api);
+  const { srSupported, listening, startListening: vStart, stopListening, voiceOn, setVoiceOn,
+          speak: vSpeak, primeAudio } = useCaddiVoice();
+
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
+  }, [msgs, openFeed]);
+
+  const speak = (text) => {
+    if (!status.voice) return;
+    vSpeak(text, { onEnded: (played) => {
+      if (played && autoLoop.current && srSupported) startListening(true);
+    } });
+  };
+
+  const startListening = (auto = false) => {
+    vStart({ auto,
+      onInterim: (t) => setInput(t),
+      onFinal: (t) => {
+        if (t) { autoLoop.current = true; send(t); }
+        else autoLoop.current = false;
+      } });
+  };
+
+  const setPersonaSafe = (p) => {
+    setPersona(p);
+    try { localStorage.setItem(PERSONA_KEY, p); } catch { /* private mode */ }
+  };
+
+  const send = async (text) => {
+    const t = (text ?? input).trim();
+    if (!t || busy) return;
+    setInput("");
+    setOpenFeed(true);
+    // screen-level intents (switch the stage) answer instantly, on the house
+    const local = onLocal?.(t);
+    if (local) {
+      setMsgs((m) => [...m, { role: "user", content: t }, { role: "assistant", content: local }]);
+      speak(local);
+      return;
+    }
+    const next = [...msgs, { role: "user", content: t }];
+    setMsgs(next); setBusy(true);
+    try {
+      const r = await api("/api/caddi/chat", {
+        method: "POST",
+        body: JSON.stringify({ messages: next, persona, context: context?.() || {} }),
+      });
+      setMsgs((m) => [...m, { role: "assistant", content: r.reply || "…" }]);
+      if (r.reply) speak(r.reply);
+    } catch (e) {
+      setMsgs((m) => [...m, { role: "assistant", content: e.message?.includes("configured")
+        ? "My brain isn't plugged in yet — ask the organizer to set the cAddi key."
+        : "Lost signal for a second there. Ask me again." }]);
+    }
+    setBusy(false);
+  };
+
+  if (!status.known || !status.configured) return null;
+
+  return (
+    <div className="cshell">
+      {msgs.length > 0 && openFeed && (
+        <div className="cfeed">
+          <div className="cfeed-bar">
+            <span className="cfeed-name">cAddi<i>✦</i></span>
+            {status.voice && (
+              <button className={`cvoice${voiceOn ? " on" : ""}`} title={voiceOn ? "cAddi speaks — tap to mute" : "Voice off"}
+                onClick={() => { const v = !voiceOn; primeAudio(); setVoiceOn(v); if (!v) autoLoop.current = false; }}>
+                {voiceOn ? "\uD83D\uDD0A" : "\uD83D\uDD07"}
+              </button>
+            )}
+            <div className="cpersona">
+              <button className={`cpill${persona === "classic" ? " on" : ""}`} onClick={() => setPersonaSafe("classic")}>Serious</button>
+              <button className={`cpill${persona === "needle" ? " on" : ""}`} onClick={() => setPersonaSafe("needle")}>Sarcastic</button>
+            </div>
+            <button className="csheet-x" onClick={() => { setOpenFeed(false); autoLoop.current = false; }}>⌄</button>
+          </div>
+          <div className="clog" ref={logRef}>
+            {msgs.map((m, i) => (
+              <div key={i} className={`bub ${m.role === "user" ? "me" : "c"}`}>{m.content}</div>
+            ))}
+            {busy && <div className="bub c thinking">…</div>}
+          </div>
+        </div>
+      )}
+      <div className="cdock">
+        {msgs.length > 0 && !openFeed && (
+          <button className="cfeed-peek" onClick={() => setOpenFeed(true)}>✦</button>
+        )}
+        {srSupported && (
+          <button className={`cmic${listening ? " live" : ""}`} aria-label="Talk to cAddi"
+            onClick={() => (listening ? stopListening() : startListening())}>
+            {listening ? "●" : "\uD83C\uDF99"}
+          </button>
+        )}
+        <input placeholder={listening ? "Listening…" : placeholder} value={input} enterKeyHint="send"
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { autoLoop.current = false; primeAudio(); send(); } }} />
+        <button className="csend" onClick={() => { autoLoop.current = false; primeAudio(); send(); }} disabled={busy || !input.trim()}>↑</button>
+      </div>
+    </div>
+  );
+}

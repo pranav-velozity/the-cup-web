@@ -109,9 +109,12 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
           </div>
         </div>
 
-        <div className={`gpschip ${gpsState || (position ? "live" : "waiting")}`}>
-          {position ? <><i />GPS</> : gpsState === "blocked" ? "location off" : "finding you…"}
-        </div>
+        {gpsState !== "off" && (
+          <div className={`gpschip ${gpsState || (position ? "live" : "waiting")}`}>
+            {position ? <><i />GPS</> : gpsState === "blocked" ? "location off"
+              : gpsState === "far" ? "off course" : "finding you…"}
+          </div>
+        )}
 
         <div className="vp-rail">
           <div className="bigyd">{dC ?? hole.yards}<span>{dC != null ? (usingTee ? " FROM TEE" : " CENTER") : " BOOK"}</span></div>
@@ -131,7 +134,9 @@ export default function CourseView({ hole, wind, pin, onMarkPin, position, marke
         <button className="vp-pinbtn" onClick={() => setGridOpen((v) => !v)}>
           {pin ? `Pin · ${posLabel(pin)}` : "Mark pin"}
         </button>
-        <div className="vphint">{gpsState === "blocked"
+        <div className="vphint">{gpsState === "off" ? "Distances from the tee"
+          : gpsState === "far" ? "You're not at the course — distances from the tee"
+          : gpsState === "blocked"
           ? "Location is blocked — allow it for cAddi in your phone Settings for live numbers"
           : usingTee ? "Distances from the tee — finding your position…" : "Touch the course — everything answers"}</div>
       </div>
