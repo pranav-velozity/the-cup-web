@@ -70,12 +70,30 @@
         </button>
       );
     }
+    if (a.action === "set_goal") {
+      return (
+        <button className="draftcard" onClick={async () => {
+          try {
+            await goalsApi.create(a);
+            const g = await goalsApi.list();
+            setGoals(Array.isArray(g) ? g : []);
+            setConvo((c) => [...c, { role: "assistant", content: "Locked in. I'll hold you to it — every round." }]);
+          } catch (e) {
+            setConvo((c) => [...c, { role: "assistant", content: e.message || "Couldn't save that goal." }]);
+          }
+        }}>
+          <b>🎯 {a.title}</b>
+          <p>{a.direction === "over" ? "over" : a.direction === "reach" ? "reach" : "under"} {a.target ?? "—"}{a.horizon ? ` · by ${a.horizon}` : ""}</p>
+          <span className="draftgo">Set this goal ›</span>
+        </button>
+      );
+    }
     return null;
   };
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useUser } from "@clerk/clerk-react";
-import { useApi, useRoundsApi, useGroupsApi } from "../api.js";
+import { useApi, useRoundsApi, useGroupsApi, useGoalsApi } from "../api.js";
 import { useNav } from "../store.jsx";
 import { Spinner, Wordmark } from "../components.jsx";
 import InstallPrompt, { InstallButton } from "../components/InstallPrompt.jsx";
@@ -130,14 +148,17 @@ function TournamentRow({ t, sub, onOpen, onDelete }) {
 export default function Home() {
   const api = useApi();
   const rounds = useRoundsApi();
+  const goalsApi = useGoalsApi();
   const groupsApi = useGroupsApi();
   const { user } = useUser();
   const { go } = useNav();
   const [items, setItems] = useState(null);   // unified "Your golf" list
   const [gstats, setGstats] = useState(null);  // "Your game" tiles
+  const [goals, setGoals] = useState([]);      // the contract
   const askRef = useRef(null);
   useEffect(() => {
     rounds.stats().then((r) => setGstats(r?.stats || null)).catch(() => {});
+    goalsApi.list().then((g) => setGoals(Array.isArray(g) ? g : [])).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [mineIds, setMineIds] = useState(new Set());
@@ -371,6 +392,16 @@ export default function Home() {
           return (
             <>
               <div className="lab" style={{ marginTop: 22 }}>Your game</div>
+              {goals.length > 0 && (
+                <div className="goalchips">
+                  {goals.map((gl) => (
+                    <button key={gl.id} className="goalchip"
+                      onClick={() => { setAsk(`How am I tracking on my goal: ${gl.title}?`); askRef.current?.focus(); }}>
+                      🎯 {gl.title}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="gametiles">
                 {tiles.map((t) => (
                   <button key={t.k} className="gtile" onClick={() => { setAsk(t.q); askRef.current?.focus(); }}>

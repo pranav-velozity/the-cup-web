@@ -54,6 +54,15 @@ export function useScoreApi() {
 }
 
 // Solo rounds + groups (Drop 2).
+export function useGoalsApi() {
+  const api = useApi();
+  return {
+    list: () => api(`/api/goals`),
+    create: (g) => api(`/api/goals`, { method: "POST", body: JSON.stringify(g) }),
+    archive: (id) => api(`/api/goals/${id}`, { method: "DELETE" }),
+  };
+}
+
 export function useRoundsApi() {
   const api = useApi();
   return {
@@ -68,6 +77,7 @@ export function useRoundsApi() {
     post: (id, groupIds) =>
       api(`/api/rounds/${id}/post`, { method: "POST", body: JSON.stringify({ groupIds }) }),
     remove: (id) => api(`/api/rounds/${id}`, { method: "DELETE" }),
+    debrief: (id, persona) => api(`/api/caddi/debrief`, { method: "POST", body: JSON.stringify({ roundId: id, persona }) }),
     moment: (id, body) => api(`/api/rounds/${id}/moments`, { method: "POST", body: JSON.stringify(body) }),
     handicap: () => api(`/api/rounds/handicap`),
     stats: () => api(`/api/rounds/stats`),

@@ -29,6 +29,7 @@ export default function Round() {
   const [groups, setGroups] = useState([]);
   const [shareTo, setShareTo] = useState({});
   const [posted, setPosted] = useState(null);   // post result
+  const [debrief, setDebrief] = useState(null); // the car-park moment
   const [view, setView] = useState("card");     // card | course
   const [pack, setPack] = useState(null);        // null=not loaded, "loading", false=failed, obj
   const [wind, setWind] = useState(null);
@@ -271,6 +272,16 @@ export default function Round() {
       const res = await rounds.post(round.id, ids);
       setRound(res.round); setPosted(res); setSheetOpen(false);
       playConfirm();
+      // the car-park moment: cAddi closes the loop on today
+      try {
+        let persona = "needle";
+        try { persona = localStorage.getItem("toto-caddi-persona") || "needle"; } catch { /* fine */ }
+        rounds.debrief(round.id, persona).then((d) => {
+          if (!d?.headline) return;
+          setDebrief(d);
+          nudgeBus.current?.say?.(`${d.headline} ${d.one_thing || ""}`.trim(), null);
+        }).catch(() => {});
+      } catch { /* fine */ }
     } catch (e) { setErr(e.message); }
     setBusy(false);
   };
@@ -557,13 +568,25 @@ export default function Round() {
             </button>
           </>
         ) : (
-          posted?.seasonResults?.length ? (
+          <>
+          {debrief && (
+            <div className="debrief">
+              <div className="db-head">{debrief.headline}</div>
+              {debrief.cost && <p className="db-cost">{debrief.cost}</p>}
+              {Array.isArray(debrief.goals) && debrief.goals.map((g, i) => (
+                <p key={i} className="db-goal"><b>{g.title}</b> — {g.note}</p>
+              ))}
+              {debrief.one_thing && <p className="db-one">Next round: {debrief.one_thing}</p>}
+            </div>
+          )}
+          {posted?.seasonResults?.length ? (
             <div className="ban ok" style={{ marginTop: 10 }}>
               Season match settled! Check the group board for the result.
             </div>
           ) : (
             <p className="help" style={{ textAlign: "center", marginTop: 10 }}>This round is posted — it's part of the record now.</p>
-          )
+          )}
+          </>
         )}
       </div>
 
