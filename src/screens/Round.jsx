@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useRoundsApi, useGroupsApi, usePacksApi } from "../api.js";
 import CourseView from "../components/CourseView.jsx";
+import GreenView from "../components/GreenView.jsx";
+import { onGreen } from "../lib/green.js";
 import CaddiSheet from "../components/CaddiSheet.jsx";
 import { windForHole, playsLike, bearingBetween } from "../lib/geo.js";
 import { yardsBetween } from "../lib/geo.js";
@@ -31,6 +33,8 @@ export default function Round() {
   const [pack, setPack] = useState(null);        // null=not loaded, "loading", false=failed, obj
   const [wind, setWind] = useState(null);
   const [pins, setPins] = useState({});          // hole -> pos
+  const [greens, setGreens] = useState({});      // hole -> lidar data | "loading" | false
+  const arrivedOn = useRef({});                  // hole -> auto-switched already
   const [pos, setPos] = useState(null);          // GPS
   const [gpsState, setGpsState] = useState(null); // live | waiting | blocked
   const [drive, setDrive] = useState(null);      // pending confirm { hole, yds }
@@ -122,6 +126,31 @@ export default function Round() {
       }
     }
   }, [pos, packHole, drive, editable]);
+  const loadGreen = (holeNo) => {
+    if (!round?.course_id || greens[holeNo] !== undefined) return;
+    setGreens((g) => ({ ...g, [holeNo]: "loading" }));
+    packs.green(round.course_id, holeNo)
+      .then((d) => setGreens((g) => ({ ...g, [holeNo]: d })))
+      .catch(() => setGreens((g) => ({ ...g, [holeNo]: false })));
+  };
+
+  // Walk onto the green -> the view turns into the green, once per hole.
+  useEffect(() => {
+    if (!pos || !packHole || view === "green") return;
+    const holeNo = packHole.number;
+    const gd = greens[holeNo];
+    if (gd && gd !== "loading" && gd.outline) {
+      if (onGreen(gd.outline, pos) && !arrivedOn.current[holeNo]) {
+        arrivedOn.current[holeNo] = true;
+        setView("green");
+      }
+      return;
+    }
+    // prefetch the green once you're inside ~40yds of the center
+    const gc = packHole.map?.points?.green?.center || packHole.geometry?.green?.center;
+    if (gc && gd === undefined && yardsBetween(pos, gc) < 40) loadGreen(holeNo);
+  }, [pos, packHole, greens, view]);
+
   const prevSel = useRef(sel);
   useEffect(() => {
     const was = prevSel.current;
@@ -284,6 +313,7 @@ export default function Round() {
           <div className="seg" style={{ marginTop: 2 }}>
             <button className={`segbtn${view === "card" ? " on" : ""}`} onClick={() => setView("card")}>Card</button>
             <button className={`segbtn${view === "course" ? " on" : ""}`} onClick={openCourse}>Course</button>
+            <button className={`segbtn${view === "green" ? " on" : ""}`} onClick={() => { openCourse(); setView("green"); loadGreen(sel + 1); }}>Green</button>
           </div>
         )}
 
@@ -295,6 +325,16 @@ export default function Round() {
               <button className="btn ghost" style={{ flex: 1, padding: "9px" }} onClick={() => confirmDrive(false)}>Nah</button>
             </div>
           </div>
+        )}
+
+        {view === "green" && (
+          greens[sel + 1] === "loading" || greens[sel + 1] === undefined ? (
+            <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>Reading the green…</p></div>
+          ) : greens[sel + 1] === false ? (
+            <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>No lidar for this green — the card still works.</p></div>
+          ) : (
+            <GreenView data={greens[sel + 1]} position={pos} pinPos={pins[sel + 1]} holeNumber={sel + 1} />
+          )
         )}
 
         {view === "course" && (
@@ -348,6 +388,20 @@ export default function Round() {
             <p className="help" style={{ textAlign: "center", marginTop: 6 }}>
               − / + from par, or tap the number to take par. Tap it again to clear.
             </p>
+            {holes[sel] != null && (
+              <div className="puttrow">
+                <span className="muted" style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".08em" }}>PUTTS</span>
+                {[1, 2, 3, 4].map((n) => (
+                  <button key={n} className={`puttchip${(round.putts?.[sel] ?? null) === n ? " on" : ""}${n >= 3 ? " snake" : ""}`}
+                    onClick={async () => {
+                      const cur = round.putts?.[sel] ?? null;
+                      const next = cur === n ? null : n;
+                      try { setRound(await rounds.hole(round.id, sel + 1, holes[sel], next)); playTap(); }
+                      catch (e) { setErr(e.message); }
+                    }}>{n}{n === 4 ? "+" : ""}</button>
+                ))}
+              </div>
+            )}
             <button className="btn grn" style={{ marginTop: 16 }} disabled={!round.holes_played}
               onClick={() => { setSheetOpen(true); }}>
               Finish & post round
