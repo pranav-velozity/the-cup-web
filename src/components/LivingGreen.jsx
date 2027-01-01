@@ -85,7 +85,7 @@ function bakeTexture(grid) {
   return tex;
 }
 
-export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, onSolve, fill }) {
+export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, onSolve, fill, dims }) {
   const hostRef = useRef(null);
   const fillRef = useRef(fill);
   fillRef.current = fill;
@@ -310,6 +310,41 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grid]);
+
+  // ---- the green's shape: fairway-entry arrow + widest cross-section ----
+  useEffect(() => {
+    const w = world.current, st = stateRef.current;
+    if (!w || !dims) return;
+    const g = new THREE.Group();
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = dims.lineA.u + (dims.lineB.u - dims.lineA.u) * (i / 24);
+      const v = dims.lineA.v + (dims.lineB.v - dims.lineA.v) * (i / 24);
+      pts.push(st.toWorld(u, v, 0.045));
+    }
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.5 }));
+    line.renderOrder = 2;
+    g.add(line);
+    // the walk-in: a gold arrow just off the front edge, pointing into the green
+    const dirW = new THREE.Vector3(Math.sin(dims.approachRad), 0, -Math.cos(dims.approachRad));
+    const arrow = new THREE.Group();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 10), new THREE.MeshBasicMaterial({ color: 0xF5BD25 }));
+    cone.position.y = 0.55;
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.0, 8), new THREE.MeshBasicMaterial({ color: 0xF5BD25 }));
+    tail.position.y = -0.35;
+    arrow.add(cone); arrow.add(tail);
+    arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirW);
+    arrow.position.copy(st.toWorld(
+      Math.min(1.08, Math.max(-0.08, dims.entryUV.u)),
+      Math.min(1.08, Math.max(-0.08, dims.entryUV.v)), 0.35));
+    g.add(arrow);
+    w.scene.add(g);
+    return () => {
+      w.scene.remove(g);
+      g.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    };
+  }, [dims, grid]);
 
   // ---- react to ball / pin / stimp: re-solve the putt ----
   useEffect(() => {

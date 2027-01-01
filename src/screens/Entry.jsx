@@ -348,7 +348,12 @@ export default function Entry() {
           ) : greens[sel + 1] === false ? (
             <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>No lidar for this green — the card still works.</p></div>
           ) : (
-            <GreenView data={greens[sel + 1]} position={pos} pinPos={pins[sel + 1]} holeNumber={sel + 1} />
+            <GreenView data={greens[sel + 1]} position={pos} pinPos={pins[sel + 1]} holeNumber={sel + 1}
+              approachDeg={(() => {
+                const t = packHole?.map?.points?.tee || packHole?.geometry?.tee;
+                const gc = packHole?.map?.points?.green?.center || packHole?.geometry?.green?.center;
+                return t && gc ? bearingBetween(t, gc) : 0;
+              })()} />
           )
         )}
         {view === "course" && (
