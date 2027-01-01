@@ -129,3 +129,61 @@ export function readPutt(grid, ball, pin) {
     points,
   };
 }
+
+
+// Contour segments at a height level, via marching squares on the cell grid.
+// Returns segments in grid-fraction coords [{x1,y1,x2,y2}].
+export function contourSegments(grid, levelCm) {
+  const segs = [];
+  const { rows, cols } = grid;
+  const H = (r, c) => grid.heightAtCell(r, c);
+  const fx = (c) => c / (cols - 1), fy = (r) => r / (rows - 1);
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < cols - 1; c++) {
+      if (!grid.onGreenCell(r, c) && !grid.onGreenCell(r + 1, c + 1)) continue;
+      const tl = H(r, c), tr = H(r, c + 1), br = H(r + 1, c + 1), bl = H(r + 1, c);
+      if ([tl, tr, br, bl].some((h) => h == null)) continue;
+      let idx = 0;
+      if (tl >= levelCm) idx |= 8;
+      if (tr >= levelCm) idx |= 4;
+      if (br >= levelCm) idx |= 2;
+      if (bl >= levelCm) idx |= 1;
+      if (idx === 0 || idx === 15) continue;
+      const t = (a, b) => (b === a ? 0.5 : (levelCm - a) / (b - a));
+      // edge midpoints (interpolated) in fraction space
+      const top = { x: fx(c + t(tl, tr)), y: fy(r) };
+      const right = { x: fx(c + 1), y: fy(r + t(tr, br)) };
+      const bottom = { x: fx(c + t(bl, br)), y: fy(r + 1) };
+      const left = { x: fx(c), y: fy(r + t(tl, bl)) };
+      const CASES = { 1:[[left,bottom]], 2:[[bottom,right]], 3:[[left,right]], 4:[[top,right]],
+        5:[[top,left],[bottom,right]], 6:[[top,bottom]], 7:[[top,left]], 8:[[top,left]],
+        9:[[top,bottom]], 10:[[top,right],[left,bottom]], 11:[[top,right]], 12:[[left,right]],
+        13:[[bottom,right]], 14:[[left,bottom]] };
+      for (const [a, b] of CASES[idx] || [])
+        segs.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+    }
+  }
+  return segs;
+}
+
+// Downhill arrows + slope labels on a sparse lattice.
+// Returns [{u, v, dirU, dirV, slopePct}] in grid fractions; dir points downhill.
+export function fallField(grid, step = 3) {
+  const out = [];
+  const { rows, cols, cellM } = grid;
+  for (let r = 1; r < rows - 1; r += step) {
+    for (let c = 1; c < cols - 1; c += step) {
+      if (!grid.onGreenCell(r, c)) continue;
+      const hx1 = grid.heightAtCell(r, c - 1), hx2 = grid.heightAtCell(r, c + 1);
+      const hy1 = grid.heightAtCell(r - 1, c), hy2 = grid.heightAtCell(r + 1, c);
+      if ([hx1, hx2, hy1, hy2].some((h) => h == null)) continue;
+      const gx = (hx2 - hx1) / 2 / 100 / cellM.x;  // m/m, + = rises eastward(+u)
+      const gy = (hy2 - hy1) / 2 / 100 / cellM.y;
+      const mag = Math.hypot(gx, gy);
+      if (mag < 0.004) { out.push({ u: c / (cols - 1), v: r / (rows - 1), dirU: 0, dirV: 0, slopePct: 0 }); continue; }
+      out.push({ u: c / (cols - 1), v: r / (rows - 1),
+        dirU: -gx / mag, dirV: -gy / mag, slopePct: Math.round(mag * 1000) / 10 });
+    }
+  }
+  return out;
+}

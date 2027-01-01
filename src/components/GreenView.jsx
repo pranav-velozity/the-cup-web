@@ -1,25 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { greenGrid, readPutt } from "../lib/green.js";
+import { greenGrid, readPutt, contourSegments, fallField } from "../lib/green.js";
 
-// The green, read. Canvas heatmap from the lidar grid — red rises, blue
-// falls, calm green is flat (relative to the cup) — and an animated line
-// flowing ball -> hole, bent by the cross-slope. All local math.
+// The green, read like a caddie's book: contour lines traced from the lidar,
+// small arrows falling downhill, slope percentages where they matter, a calm
+// red/blue wash relative to the cup — and the animated line, ball -> hole.
+// All local math; zero API per read. cAddi's own rendering of its own data.
 export default function GreenView({ data, position, pinPos, holeNumber }) {
   const canvasRef = useRef(null);
+  const staticRef = useRef(null);   // offscreen: wash + contours + arrows + labels
   const rafRef = useRef(null);
-  const [ball, setBall] = useState(null);   // {u,v} grid fractions
+  const [ball, setBall] = useState(null);
   const [pin, setPin] = useState(null);
-  const [placing, setPlacing] = useState("ball"); // next tap sets…
+  const [placing, setPlacing] = useState("ball");
   const grid = useMemo(() => greenGrid(data), [data]);
 
-  // Defaults: pin from the shared 3x3 call (or center), ball from GPS.
   useEffect(() => {
     if (!grid || pin) return;
     let u = 0.5, v = 0.5;
     if (pinPos) {
       const [depth, side] = String(pinPos).split("-");
-      // rows run nw->sw (top of grid = back of green on most holes; depth is
-      // relative to the fairway, so front = nearer row max v)
       v = depth === "front" ? 0.72 : depth === "back" ? 0.28 : 0.5;
       u = side === "left" ? 0.3 : side === "right" ? 0.7 : 0.5;
     }
@@ -37,65 +36,107 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
     return readPutt(grid, grid.toLngLat(ball.u, ball.v), grid.toLngLat(pin.u, pin.v));
   }, [grid, ball, pin]);
 
-  // ---- draw ----
+  // ---- static book layers, rendered once per (grid, pin) ----
+  const W = 760;
+  const H = grid ? Math.round((W * grid.rows) / grid.cols) : 0;
   useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv || !grid) return;
-    const W = 680, H = Math.round((W * grid.rows) / grid.cols);
-    cv.width = W; cv.height = H;
-    const ctx = cv.getContext("2d");
+    if (!grid) return;
+    const off = document.createElement("canvas");
+    off.width = W; off.height = H;
+    const ctx = off.getContext("2d");
+    const cw = W / grid.cols, ch = H / grid.rows;
 
-    // heat layer: relative to the cup's height
+    // 1) paper + the cup-relative wash (kept soft under the linework)
     const pinH = pin ? grid.heightAtUV(pin.u, pin.v) : null;
-    const cellW = W / grid.cols, cellH = H / grid.rows;
-    for (let r = 0; r < grid.rows; r++) {
+    let hmin = Infinity, hmax = -Infinity;
+    for (let r = 0; r < grid.rows; r++)
       for (let c = 0; c < grid.cols; c++) {
         if (!grid.onGreenCell(r, c)) continue;
         const h = grid.heightAtCell(r, c);
         if (h == null) continue;
-        const d = pinH != null ? (h - pinH) / 100 : 0; // metres above cup
+        if (h < hmin) hmin = h;
+        if (h > hmax) hmax = h;
+        const d = pinH != null ? (h - pinH) / 100 : 0;
         let fill;
-        if (d > 0.055) fill = `rgba(194,45,59,${Math.min(0.55, 0.16 + d * 0.9)})`;        // rises
-        else if (d < -0.055) fill = `rgba(58,112,210,${Math.min(0.55, 0.16 + -d * 0.9)})`; // falls
-        else fill = "rgba(98,160,110,0.34)";                                                // flat
-        ctx.fillStyle = "#DFEDE2";
-        ctx.fillRect(c * cellW, r * cellH, cellW + 0.5, cellH + 0.5);
+        if (d > 0.055) fill = `rgba(194,45,59,${Math.min(0.3, 0.08 + d * 0.45)})`;
+        else if (d < -0.055) fill = `rgba(58,112,210,${Math.min(0.3, 0.08 - d * 0.45)})`;
+        else fill = "rgba(98,160,110,0.16)";
+        ctx.fillStyle = "#F4F8F2";
+        ctx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
         ctx.fillStyle = fill;
-        ctx.fillRect(c * cellW, r * cellH, cellW + 0.5, cellH + 0.5);
+        ctx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
       }
+
+    // 2) contour lines from the lidar
+    const interval = Math.max(3, Math.round((hmax - hmin) / 10)); // ~10 lines
+    let li = 0;
+    for (let L = hmin + interval; L < hmax; L += interval, li++) {
+      ctx.strokeStyle = li % 4 === 3 ? "rgba(34,29,19,.34)" : "rgba(34,29,19,.17)";
+      ctx.lineWidth = li % 4 === 3 ? 1.4 : 1;
+      ctx.beginPath();
+      for (const s of contourSegments(grid, L)) {
+        ctx.moveTo(s.x1 * W, s.y1 * H);
+        ctx.lineTo(s.x2 * W, s.y2 * H);
+      }
+      ctx.stroke();
     }
 
+    // 3) the fall field: arrows point downhill, length by slope
+    for (const a of fallField(grid, 3)) {
+      const x = a.u * W, y = a.v * H;
+      if (a.slopePct < 0.5) {
+        ctx.fillStyle = "rgba(34,29,19,.22)";
+        ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill();
+        continue;
+      }
+      const len = 6 + Math.min(10, a.slopePct * 2.4);
+      const ex = x + a.dirU * len, ey = y + a.dirV * len;
+      ctx.strokeStyle = "rgba(34,29,19,.5)";
+      ctx.fillStyle = "rgba(34,29,19,.5)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+      const ang = Math.atan2(a.dirV, a.dirU);
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - 4.6 * Math.cos(ang - 0.45), ey - 4.6 * Math.sin(ang - 0.45));
+      ctx.lineTo(ex - 4.6 * Math.cos(ang + 0.45), ey - 4.6 * Math.sin(ang + 0.45));
+      ctx.fill();
+    }
+
+    // 4) slope % labels on a sparser lattice, only where it matters
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    for (const a of fallField(grid, 6)) {
+      if (a.slopePct < 1) continue;
+      const x = a.u * W, y = a.v * H - 7;
+      ctx.fillStyle = "rgba(244,248,242,.75)";
+      ctx.fillRect(x - 11, y - 9, 22, 12);
+      ctx.fillStyle = "rgba(34,29,19,.72)";
+      ctx.fillText(a.slopePct.toFixed(1), x, y + 1);
+    }
+    staticRef.current = off;
+  }, [grid, pin, W, H]);
+
+  // ---- composite: static book + animated read line + ball + pin ----
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv || !grid) return;
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d");
     let stop = false;
-    const drawLine = (phase) => {
+    const draw = (t) => {
       if (stop) return;
       ctx.clearRect(0, 0, W, H);
-      // repaint heat (cheap at this size)
-      for (let r = 0; r < grid.rows; r++) {
-        for (let c = 0; c < grid.cols; c++) {
-          if (!grid.onGreenCell(r, c)) continue;
-          const h = grid.heightAtCell(r, c);
-          if (h == null) continue;
-          const d = pinH != null ? (h - pinH) / 100 : 0;
-          let fill;
-          if (d > 0.055) fill = `rgba(194,45,59,${Math.min(0.55, 0.16 + d * 0.9)})`;
-          else if (d < -0.055) fill = `rgba(58,112,210,${Math.min(0.55, 0.16 + -d * 0.9)})`;
-          else fill = "rgba(98,160,110,0.34)";
-          ctx.fillStyle = "#DFEDE2";
-          ctx.fillRect(c * cellW, r * cellH, cellW + 0.5, cellH + 0.5);
-          ctx.fillStyle = fill;
-          ctx.fillRect(c * cellW, r * cellH, cellW + 0.5, cellH + 0.5);
-        }
-      }
-      if (read && ball && pin) {
-        // the flowing read line
+      if (staticRef.current) ctx.drawImage(staticRef.current, 0, 0);
+      if (read) {
         ctx.save();
-        ctx.lineWidth = 3.4;
+        ctx.lineWidth = 3.6;
         ctx.lineCap = "round";
-        ctx.setLineDash([9, 8]);
-        ctx.lineDashOffset = -phase * 0.045;
-        ctx.strokeStyle = "rgba(255,255,255,.95)";
-        ctx.shadowColor = "rgba(0,0,0,.35)";
-        ctx.shadowBlur = 4;
+        ctx.setLineDash([10, 9]);
+        ctx.lineDashOffset = -t * 0.05;
+        ctx.strokeStyle = "rgba(245,189,37,.95)";
+        ctx.shadowColor = "rgba(34,29,19,.4)";
+        ctx.shadowBlur = 3;
         ctx.beginPath();
         read.points.forEach((p, i) => {
           const x = p.u * W, y = p.v * H;
@@ -105,24 +146,22 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
         ctx.restore();
       }
       if (ball) {
-        ctx.fillStyle = "#fff";
-        ctx.strokeStyle = "rgba(34,29,19,.5)";
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(ball.u * W, ball.v * H, 8, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.strokeStyle = "rgba(34,29,19,.55)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ball.u * W, ball.v * H, 8.5, 0, 7); ctx.fill(); ctx.stroke();
       }
       if (pin) {
         ctx.strokeStyle = "#221D13"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(pin.u * W, pin.v * H); ctx.lineTo(pin.u * W, pin.v * H - 26); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pin.u * W, pin.v * H); ctx.lineTo(pin.u * W, pin.v * H - 27); ctx.stroke();
         ctx.fillStyle = "#F5BD25";
-        ctx.beginPath(); ctx.moveTo(pin.u * W, pin.v * H - 26); ctx.lineTo(pin.u * W + 15, pin.v * H - 20); ctx.lineTo(pin.u * W, pin.v * H - 14); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(pin.u * W, pin.v * H - 27); ctx.lineTo(pin.u * W + 16, pin.v * H - 21); ctx.lineTo(pin.u * W, pin.v * H - 15); ctx.fill();
         ctx.fillStyle = "#221D13";
-        ctx.beginPath(); ctx.arc(pin.u * W, pin.v * H, 4.4, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(pin.u * W, pin.v * H, 4.6, 0, 7); ctx.fill();
       }
-      rafRef.current = requestAnimationFrame(drawLine);
+      rafRef.current = requestAnimationFrame(draw);
     };
-    rafRef.current = requestAnimationFrame(drawLine);
+    rafRef.current = requestAnimationFrame(draw);
     return () => { stop = true; cancelAnimationFrame(rafRef.current); };
-  }, [grid, ball, pin, read]);
+  }, [grid, ball, pin, read, W, H]);
 
   const tap = (e) => {
     const cv = canvasRef.current;
@@ -148,12 +187,10 @@ export default function GreenView({ data, position, pinPos, holeNumber }) {
       )}
       <canvas ref={canvasRef} className="greencanvas" onClick={tap} />
       <div className="greenlegend">
-        <span><i style={{ background: "rgba(194,45,59,.6)" }} /> rises</span>
-        <span><i style={{ background: "rgba(98,160,110,.5)" }} /> flat</span>
-        <span><i style={{ background: "rgba(58,112,210,.6)" }} /> falls</span>
-        <button className={`honorbtn${placing === "pin" ? "" : ""}`} style={{ marginLeft: "auto", padding: "4px 10px", fontSize: 11 }}
+        <span>arrows fall downhill · numbers are slope %</span>
+        <button className="honorbtn" style={{ marginLeft: "auto", padding: "4px 10px", fontSize: 11 }}
           onClick={() => setPlacing(placing === "pin" ? "ball" : "pin")}>
-          {placing === "pin" ? "Tap the green to set the pin" : "Move pin"}
+          {placing === "pin" ? "Tap to set the pin" : "Move pin"}
         </button>
       </div>
       <div className="attr">Hole {holeNumber} green · tap to place your ball · Data by GolfKit · lidar: USGS 3DEP</div>
