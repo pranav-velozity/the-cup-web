@@ -812,3 +812,8 @@ body {
 .puttchip.snake.on { border-color: #7A6840; background: #F4F1E8; color: #5C4F33; }
 .puttchip.mini { width: 30px; height: 28px; font-size: 11px; border-radius: 9px; }
 .puttmini { display: inline-flex; gap: 4px; margin-left: 6px; flex: 0 0 auto; }
+
+/* ---- Drop 8c: the living green ---- */
+.lg-host { border-radius: 18px; overflow: hidden; background: #F2F4EF;
+  border: 1px solid var(--glass-brd); box-shadow: var(--glass-sh-sm); }
+.lg-host canvas { display: block; width: 100%; height: auto; }
