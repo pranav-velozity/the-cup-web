@@ -14,7 +14,7 @@ const hasWebGL = (() => {
   } catch { return false; }
 })();
 
-export default function GreenView({ data, position, pinPos, holeNumber, approachDeg }) {
+export default function GreenView({ data, position, pinPos, holeNumber, approachDeg, onRead }) {
   const grid = useMemo(() => greenGrid(data), [data]);
   const [ball, setBall] = useState(null);
   const [pin, setPin] = useState(null);
@@ -55,7 +55,12 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
     if (placing === "pin") { setPin(uv); setPlacing("ball"); }
     else setBall(uv);
   }, [placing]);
-  const onSolve = useCallback((s) => setSolved(s), []);
+  const onSolve = useCallback((s) => {
+    setSolved(s);
+    if (s && grid && ball && pin)
+      onRead?.({ holed: s.holed, breakFt: s.breakFt, aimOffDeg: Math.round(s.aimOffDeg || 0),
+                 distFt: Math.round(ftBetween(grid, ball, pin)) });
+  }, [grid, ball, pin, onRead]);
 
   if (!grid) return <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>No lidar for this green yet.</p></div>;
   if (!hasWebGL) return <BookGreen data={data} position={position} pinPos={pinPos} holeNumber={holeNumber} />;
