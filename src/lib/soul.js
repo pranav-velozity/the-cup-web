@@ -120,7 +120,7 @@ export function buildSoul(stats, hcp, goals = []) {
       });
       const [bn, bv] = worst[worst.length - 1];
       if (bv != null && bv < 0.35 && bn !== wn) neurons.push({
-        key: "bestpar", dim: "GAINS", metric: "custom",
+        key: "bestpar", dim: "STROKES GAINED", metric: "custom",
         value: bv <= 0 ? `${bv}` : `+${bv}`,
         pill: `${bn} are your weapon — ${bv <= 0 ? bv : "+" + bv} a hole`,
         ask: `My ${bn} are strong — how do I use that?`,

@@ -9,7 +9,7 @@ import { Wordmark } from "../components.jsx";
 // ============================================================
 const N = 110;
 const DIMS = [
-  { l: "LONG GAME", a: -90 }, { l: "MISSES", a: -18 }, { l: "GAINS", a: 54 },
+  { l: "LONG GAME", a: -90 }, { l: "MISSES", a: -18 }, { l: "STROKES GAINED", a: 54 },
   { l: "SHORT GAME", a: 126 }, { l: "MOMENTUM", a: 198 },
 ];
 // example neurons so the orb previews its finished self
@@ -116,9 +116,12 @@ export default function Splash({ onDone }) {
           const th = (d.a * Math.PI) / 180;
           let lx = CX + Math.cos(th) * RING;
           const ly = CY + Math.sin(th) * RING * 0.92;
-          lx = Math.max(10, Math.min(W - 10, lx));
-          x.fillStyle = `rgba(63,66,72,${0.5 * ringA})`;
           x.font = "800 11px system-ui";
+          const tw = x.measureText(d.l).width;
+          if (Math.cos(th) > 0.35) lx = Math.min(lx, W - tw - 10);
+          else if (Math.cos(th) < -0.35) lx = Math.max(lx, tw + 10);
+          else lx = Math.max(tw / 2 + 10, Math.min(W - tw / 2 - 10, lx));
+          x.fillStyle = `rgba(63,66,72,${0.5 * ringA})`;
           x.textAlign = Math.abs(Math.cos(th)) < 0.35 ? "center" : Math.cos(th) > 0 ? "left" : "right";
           x.fillText(d.l, lx, ly);
         }
