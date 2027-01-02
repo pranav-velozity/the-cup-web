@@ -844,6 +844,19 @@ body {
 .greenfs .lg-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .greenfs .lg-wrap > div:last-child { flex: 1; min-height: 0; }
 .lg-expand { top: 10px; right: 10px; }
+/* inline shell: the conversation is the page, not a box over it */
+.cshell.inline { position: static; }
+.cshell.inline .cfeed { position: static; margin: 10px 0 0; max-height: none;
+  border: none; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+  animation: none; }
+.cshell.inline .cfeed-bar { padding: 6px 2px; border-bottom: none; }
+.cshell.inline .clog { padding: 4px 2px 8px; }
+.cshell.inline .cdock { position: sticky; bottom: 0; padding-left: 0; padding-right: 0; }
+.gfs-x.gfs-pin { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); left: 16px; right: auto;
+  width: auto; height: 42px; border-radius: 21px; padding: 0 16px; font-size: 13px; font-weight: 800;
+  border: 1px solid var(--glass-brd); background: rgba(255,255,255,.95); box-shadow: 0 8px 22px rgba(34,29,19,.14); }
+.goalrow.goalnew { border-style: dashed; color: var(--gold2); }
+
 /* the journey prompts slide through the ask box */
 .caddibar { position: relative; }
 .askprompt { position: absolute; left: 64px; top: 50%; transform: translateY(-50%);

@@ -9,7 +9,7 @@ const PERSONA_KEY = "toto-caddi-persona"; // storage keys keep legacy prefix
 // stage (card / course / green) is never covered. `context()` grounds every
 // message in what the screen knows; `onLocal` lets the host screen answer
 // navigation ("show me the green") instantly without a round trip.
-export default function CaddiShell({ context, onLocal, placeholder = "Ask your caddie…", bus, opener }) {
+export default function CaddiShell({ context, onLocal, placeholder = "Ask your caddie…", bus, opener, inline }) {
   const api = useApi();
   const [persona, setPersona] = useState(() => {
     try { return localStorage.getItem(PERSONA_KEY) || "needle"; } catch { return "needle"; }
@@ -123,7 +123,7 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
   if (!status.known || !status.configured) return null;
 
   return (
-    <div className="cshell">
+    <div className={`cshell${inline ? " inline" : ""}`}>
       {msgs.length > 0 && openFeed && (
         <div className="cfeed">
           <div className="cfeed-bar">

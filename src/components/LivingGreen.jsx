@@ -172,7 +172,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     for (let i = 0; i < N; i++) puv.push({ u: Math.random(), v: Math.random(), life: Math.random() * 200 });
     pGeo.setAttribute("position", new THREE.BufferAttribute(pArr, 3));
     const grains = new THREE.Points(pGeo, new THREE.PointsMaterial({
-      color: 0xFFFFFF, size: 0.77, map: bubbleSprite(), transparent: true, opacity: 0.85, depthWrite: false, alphaTest: 0.05,
+      color: 0xFFFFFF, size: 0.58, map: bubbleSprite(), transparent: true, opacity: 0.85, depthWrite: false, alphaTest: 0.05,
     }));
     grains.renderOrder = 3;
     scene.add(grains);
