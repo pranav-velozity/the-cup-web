@@ -199,6 +199,11 @@ export default function Home() {
   const [convo, setConvo] = useState([]);     // the concierge conversation
   const [draft, setDraft] = useState({});     // the growing setup draft
   const autoLoop = useRef(false);
+  const listen = (auto = false) => {
+    startListening({ auto,
+      onInterim: (t) => setAsk(t),
+      onFinal: (t) => { autoLoop.current = false; if (t) send(t); } });
+  };
   const padRef = useRef(null);
   const status = useCaddiStatus(api);
   const { srSupported, listening, startListening, stopListening, voiceOn, setVoiceOn,
@@ -425,16 +430,13 @@ export default function Home() {
 
         {(() => {
           const soul = buildSoul(gstats, ghcp, goals);
-          const open = (q) => {
-            send(q);
-            setTimeout(() => convoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
-          };
+          const open = (q) => go("game", { params: { seed: q } });
           const pills = [soul?.leak, soul?.strength].filter(Boolean);
           return (
             <>
               <div className="lab" style={{ marginTop: 22, display: "flex", alignItems: "baseline", gap: 8 }}>
                 <span>neuron<span className="nplus">+</span></span>
-                <span style={{ fontWeight: 700, letterSpacing: ".02em", textTransform: "none", fontSize: 10.5, color: "var(--mut)" }}>for connected game improvement</span>
+                <span style={{ fontWeight: 700, letterSpacing: ".02em", textTransform: "none", fontSize: 10.5, color: "var(--gold2)" }}>for connected game improvement</span>
               </div>
               <SoulOrb headliners={soul?.headliners || []} litDims={soul?.litDims || []} height={252}
                 onNeuron={(n) => open(n.ask)}

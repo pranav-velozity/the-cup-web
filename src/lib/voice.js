@@ -43,6 +43,11 @@ export function useCaddiVoice() {
     }
   }, []);
   const stopSpeaking = useCallback(() => { try { audioRef.current?.pause(); } catch { /* fine */ } }, []);
+  const killMic = useCallback(() => {
+    try { recRef.current?.abort?.(); } catch { /* fine */ }
+    recRef.current = null;
+    setListening(false);
+  }, []);
   const setVoiceOn = useCallback((v) => {
     setVoiceOnState(v);
     if (!v) stopSpeaking();
@@ -52,6 +57,7 @@ export function useCaddiVoice() {
   // Speak text through the server voice. Resolves after playback starts;
   // onEnded fires when the reply finishes (the conversation-window hook).
   const speak = useCallback(async (text, { enabled = true, onEnded } = {}) => {
+    killMic();
     if (!enabled || !voiceOn || !audioRef.current || !text) { onEnded?.(false); return; }
     try {
       const token = await getToken();
@@ -109,7 +115,7 @@ export function useCaddiVoice() {
     };
     setListening(true);
     try { rec.start(); } catch { setListening(false); }
-  }, [SR, listening, primeAudio, stopSpeaking]);
+  }, [SR, listening, primeAudio, stopSpeaking, killMic]);
 
   const stopListening = useCallback(() => { try { recRef.current?.stop(); } catch { /* fine */ } }, []);
 

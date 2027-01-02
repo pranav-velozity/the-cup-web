@@ -118,7 +118,7 @@ export default function Splash({ onDone }) {
           const ly = CY + Math.sin(th) * RING * 0.92;
           lx = Math.max(10, Math.min(W - 10, lx));
           x.fillStyle = `rgba(63,66,72,${0.5 * ringA})`;
-          x.font = "800 8px system-ui";
+          x.font = "800 11px system-ui";
           x.textAlign = Math.abs(Math.cos(th)) < 0.35 ? "center" : Math.cos(th) > 0 ? "left" : "right";
           x.fillText(d.l, lx, ly);
         }
@@ -153,7 +153,7 @@ export default function Splash({ onDone }) {
     <div className={`splash5${out ? " out" : ""}`} onTransitionEnd={() => out && onDone()}>
       <div ref={hostRef} className="sp5-orb" />
       <div className={`sp5-word${word ? " in" : ""}`}>
-        <Wordmark size={40} />
+        <Wordmark size={56} />
         <div className="sp5-tag">with neuron<b>+</b> · for connected game improvement</div>
       </div>
     </div>

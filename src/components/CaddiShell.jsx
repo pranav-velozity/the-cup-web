@@ -82,6 +82,7 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
     if (!t || busy) return;
     setInput("");
     setOpenFeed(true);
+    stopListening();
     // the player engaged: close the learning loop, lift any mute
     if (pendingNudge.current && Date.now() - pendingNudge.current.ts < 90000)
       api(`/api/caddi/event/${pendingNudge.current.id}/responded`, { method: "POST" }).catch(() => {});
