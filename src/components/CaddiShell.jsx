@@ -32,8 +32,9 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
           speak: vSpeak, primeAudio } = useCaddiVoice();
 
   useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
-  }, [msgs, openFeed]);
+    if (inline) logRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    else logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
+  }, [msgs, openFeed, inline]);
 
   // The nudge bus: the screen pushes proactive lines in here. Two ignored
   // nudges in a row and cAddi goes quiet until the player speaks again.
@@ -124,7 +125,17 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
 
   return (
     <div className={`cshell${inline ? " inline" : ""}`}>
-      {msgs.length > 0 && openFeed && (
+      {inline ? (
+        msgs.length > 0 && (
+          <div className="clog inlinelog">
+            {msgs.map((m, i) => (
+              <div key={i} className={`bub ${m.role === "user" ? "me" : "c"}`}>{m.content}</div>
+            ))}
+            {busy && <div className="bub c thinking">…</div>}
+            <div ref={logRef} />
+          </div>
+        )
+      ) : (msgs.length > 0 && openFeed && (
         <div className="cfeed">
           <div className="cfeed-bar">
             <span className="cfeed-name">cAddi<i>✦</i></span>
@@ -151,7 +162,7 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
             {busy && <div className="bub c thinking">…</div>}
           </div>
         </div>
-      )}
+      ))}
       <div className="cdock">
         {msgs.length > 0 && !openFeed && (
           <button className="cfeed-peek" onClick={() => setOpenFeed(true)}>✦</button>
@@ -167,6 +178,21 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
           onKeyDown={(e) => { if (e.key === "Enter") { autoLoop.current = false; primeAudio(); send(); } }} />
         <button className="csend" onClick={() => { autoLoop.current = false; primeAudio(); send(); }} disabled={busy || !input.trim()}>↑</button>
       </div>
+      {inline && (
+        <div className="cmeta">
+          {status.voice && (
+            <button className={`cpill${voiceOn ? " on" : ""}`}
+              onClick={() => { const v = !voiceOn; primeAudio(); setVoiceOn(v); if (!v) autoLoop.current = false; }}>
+              {voiceOn ? "\uD83D\uDD0A voice" : "\uD83D\uDD07 voice"}
+            </button>
+          )}
+          <button className={`cpill${persona === "classic" ? " on" : ""}`} onClick={() => setPersonaSafe("classic")}>Serious</button>
+          <button className={`cpill${persona === "needle" ? " on" : ""}`} onClick={() => setPersonaSafe("needle")}>Sarcastic</button>
+          <span className="cmeta-sep" />
+          <button className={`cpill${profile === "consult" ? " on" : ""}`} onClick={() => setProfileSafe("consult")}>Consult</button>
+          <button className={`cpill${profile === "advise" ? " on" : ""}`} onClick={() => setProfileSafe("advise")}>Advise</button>
+        </div>
+      )}
     </div>
   );
 }
