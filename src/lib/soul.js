@@ -33,7 +33,7 @@ export function buildSoul(stats, hcp, goals = []) {
     const tp = Math.round((g.putting.threePutts / rounds) * 10) / 10;
     const d = tp - band.threePutts;
     neurons.push({
-      key: "threePutts", dim: "PUTTS", metric: "three_putts",
+      key: "threePutts", dim: "SHORT GAME", metric: "three_putts",
       value: g.putting.avgPerHole,
       pill: d > 0.4
         ? `${tp} three-putts a round — ${band.label} averages ${band.threePutts}`
@@ -48,7 +48,7 @@ export function buildSoul(stats, hcp, goals = []) {
     const bias = g.fairways.missRight > g.fairways.missLeft ? "right"
       : g.fairways.missLeft > g.fairways.missRight ? "left" : null;
     neurons.push({
-      key: "fw", dim: "DRIVES", metric: "fairways",
+      key: "fw", dim: "LONG GAME", metric: "fairways",
       value: `${g.fairways.hitPercent}%`,
       pill: d < -4
         ? `${g.fairways.hitPercent}% fairways — ${band.label} finds ${band.fw}%`
@@ -69,7 +69,7 @@ export function buildSoul(stats, hcp, goals = []) {
   if (g.putting?.girPercent != null) {
     const d = g.putting.girPercent - band.gir;
     neurons.push({
-      key: "gir", dim: "SHORT IRONS", metric: "custom",
+      key: "gir", dim: "LONG GAME", metric: "custom",
       value: `${g.putting.girPercent}%`,
       pill: d >= 0
         ? `${g.putting.girPercent}% greens in regulation — ${band.label} hits ${band.gir}%`
@@ -110,7 +110,7 @@ export function buildSoul(stats, hcp, goals = []) {
     if (worst.length) {
       const [wn, wv] = worst[0];
       neurons.push({
-        key: "leakpar", dim: "LONG IRONS", metric: "custom",
+        key: "leakpar", dim: "LONG GAME", metric: "custom",
         value: `+${wv}`,
         pill: `${wn} cost you most — +${wv} a hole`,
         ask: `I lose the most on ${wn} — how do I play them better?`,

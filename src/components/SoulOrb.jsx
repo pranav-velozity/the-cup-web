@@ -9,9 +9,8 @@ import { useEffect, useRef } from "react";
 // ============================================================
 
 const DIMS = [
-  { l: "DRIVES", a: -90 }, { l: "MISSES", a: -50 }, { l: "LONG IRONS", a: -10 },
-  { l: "SHORT IRONS", a: 30 }, { l: "GAINS", a: 70 }, { l: "PUTTS", a: 110 },
-  { l: "CHIPS", a: 150 }, { l: "MENTAL", a: 190 }, { l: "PHYSICAL", a: 230 },
+  { l: "LONG GAME", a: -90 }, { l: "MISSES", a: -18 }, { l: "GAINS", a: 54 },
+  { l: "SHORT GAME", a: 126 }, { l: "MOMENTUM", a: 198 },
 ];
 const N = 110;
 
