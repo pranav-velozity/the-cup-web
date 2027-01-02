@@ -188,6 +188,13 @@ export default function Home() {
   const [snd, setSnd] = useState(soundOn());
   const [ask, setAsk] = useState("");
   const [askBusy, setAskBusy] = useState(false);
+  const PROMPTS = ["Set a goal", "Set up a tournament", "Play a quick round", "Join with a code"];
+  const [pIdx, setPIdx] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setPIdx((i) => (i + 1) % PROMPTS.length), 2600);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [convo, setConvo] = useState([]);     // the concierge conversation
   const [draft, setDraft] = useState({});     // the growing setup draft
   const autoLoop = useRef(false);
@@ -255,10 +262,11 @@ export default function Home() {
   };
 
   // The concierge: one ask in, one prefilled screen out.
-  const send = async () => {
-    const text = ask.trim();
+  const send = async (forced) => {
+    const text = (typeof forced === "string" ? forced : ask).trim();
     if (!text || askBusy) return;
     setAskBusy(true); setCline(null);
+    setConvo((c) => [...c, { role: "user", content: text }]);
     try {
       const out = await api("/api/caddi/intent", { method: "POST", body: JSON.stringify({ text }) });
       setAsk("");
@@ -270,11 +278,11 @@ export default function Home() {
         catch { setCline(`No tournament found with code ${out.code}.`); }
       }
       else if (out.action === "open_groups") go("groups");
-      else setCline(out.reply || "What are we playing?");
+      else setConvo((c) => [...c, { role: "assistant", content: out.reply || "What are we playing?" }]);
     } catch (e) {
-      setCline(e.message?.includes("configured")
+      setConvo((c) => [...c, { role: "assistant", content: e.message?.includes("configured")
         ? "My brain isn't plugged in yet — the buttons below still work."
-        : "Didn't catch that — try again.");
+        : "Didn't catch that — try again." }]);
     }
     setAskBusy(false);
   };
@@ -304,6 +312,22 @@ export default function Home() {
 
       {/* the concierge dock — talk or type, thumb height */}
       <div className="homedock docktop">
+        <div className="caddibar" style={{ marginTop: 0 }}>
+          {srSupported && status.configured && (
+            <button className={`cmic${listening ? " live" : ""}`} style={{ width: 38, height: 38, fontSize: 14 }}
+              aria-label="Talk to cAddi" onClick={() => (listening ? stopListening() : listen())}>
+              {listening ? "●" : "\uD83C\uDF99"}
+            </button>
+          )}
+          <input ref={askRef} placeholder={listening ? "Listening…" : ""}
+            value={ask} enterKeyHint="go" onChange={(e) => setAsk(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { autoLoop.current = false; primeAudio(); send(); } }} />
+          {!ask && !listening && (
+            <span key={pIdx} className="askprompt" aria-hidden>{`${PROMPTS[pIdx]}…`}</span>
+          )}
+          <button className="csend" style={{ width: 38, height: 38 }}
+            onClick={() => { autoLoop.current = false; primeAudio(); send(); }} disabled={askBusy || !ask.trim()}>↑</button>
+        </div>
         <div className="homechips" style={{ marginTop: 0, marginBottom: 8 }}>
           <button className="honorbtn" onClick={() => go("round")}>⛳ Quick round</button>
           <button className="honorbtn" onClick={() => go("create")}>🏆 Tournament</button>
@@ -313,19 +337,6 @@ export default function Home() {
               {voiceOn ? "\uD83D\uDD0A" : "\uD83D\uDD07"}
             </button>
           )}
-        </div>
-        <div className="caddibar" style={{ marginTop: 0 }}>
-          {srSupported && status.configured && (
-            <button className={`cmic${listening ? " live" : ""}`} style={{ width: 38, height: 38, fontSize: 14 }}
-              aria-label="Talk to cAddi" onClick={() => (listening ? stopListening() : listen())}>
-              {listening ? "●" : "\uD83C\uDF99"}
-            </button>
-          )}
-          <input ref={askRef} placeholder={listening ? "Listening…" : `${daypart}, ${first} — what are we playing?`}
-            value={ask} enterKeyHint="go" onChange={(e) => setAsk(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { autoLoop.current = false; primeAudio(); send(); } }} />
-          <button className="csend" style={{ width: 38, height: 38 }}
-            onClick={() => { autoLoop.current = false; primeAudio(); send(); }} disabled={askBusy || !ask.trim()}>↑</button>
         </div>
       </div>
 
@@ -412,7 +423,7 @@ export default function Home() {
 
         {(() => {
           const soul = buildSoul(gstats, ghcp, goals);
-          const open = (q) => { setAsk(q); askRef.current?.focus(); };
+          const open = (q) => send(q);
           const pills = [soul?.leak, soul?.strength].filter(Boolean);
           return (
             <>
