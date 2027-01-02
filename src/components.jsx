@@ -33,6 +33,13 @@ export function Bar({ title, onBack }) {
 }
 
 const IC = {
+  orb: (<>
+    <circle cx="12" cy="12" r="9" />
+    <ellipse cx="12" cy="12" rx="9" ry="3.6" />
+    <path d="M12 3a9 9 0 0 1 0 18" strokeDasharray="1.5 2.5" />
+    <circle cx="8.5" cy="9.5" r="1" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="14" r="1" fill="currentColor" stroke="none" />
+  </>),
   home: <path d="M3 11l9-8 9 8M5 10v10h14V10" />,
   create: <path d="M12 5v14M5 12h14" />,
   play: <path d="M8 5v14l11-7z" />,
@@ -57,6 +64,7 @@ export function BottomNav({ active, go, isAdmin, unread }) {
   return (
     <div className="bottomnav">
       {item("home", "Home", IC.home)}
+      {item("game", "neuron+", IC.orb)}
       {item("rounds", "Rounds", IC.rounds)}
       {item("groups", "Groups", IC.groups)}
       {item("notifs", "Alerts", IC.bell, unread)}
