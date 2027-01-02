@@ -199,10 +199,17 @@ export default function Home() {
   const [convo, setConvo] = useState([]);     // the concierge conversation
   const [draft, setDraft] = useState({});     // the growing setup draft
   const autoLoop = useRef(false);
+  // neuron+ cards roll bottom-to-top, two at a time, medium pace
+  const [soulTick, setSoulTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setSoulTick((v) => v + 1), 3600);
+    return () => clearInterval(t);
+  }, []);
   const listen = (auto = false) => {
+    let heard = ""; // iOS often never marks a result final — keep the interim
     startListening({ auto,
-      onInterim: (t) => setAsk(t),
-      onFinal: (t) => { autoLoop.current = false; if (t) send(t); } });
+      onInterim: (t) => { heard = t; setAsk(t); },
+      onFinal: (t) => { autoLoop.current = false; const q = (t || heard).trim(); if (q) send(q); } });
   };
   const padRef = useRef(null);
   const status = useCaddiStatus(api);
@@ -431,7 +438,8 @@ export default function Home() {
         {(() => {
           const soul = buildSoul(gstats, ghcp, goals);
           const open = (q) => go("game", { params: { seed: q } });
-          const pills = [soul?.leak, soul?.strength].filter(Boolean);
+          const pills = (soul?.neurons || []).filter((n) => n.pill)
+            .sort((a, b) => (a.valence === b.valence ? b.mag - a.mag : a.valence === "leak" ? -1 : 1));
           return (
             <>
               <div className="lab" style={{ marginTop: 36, display: "flex", alignItems: "baseline", gap: 8 }}>
@@ -442,8 +450,8 @@ export default function Home() {
                 onNeuron={(n) => open(n.ask)}
                 onDim={(d) => open(`Tell me about my ${d.toLowerCase()} — what do you see?`)} />
               {pills.length ? (
-                <div className="soulcards">
-                  {pills.map((n) => (
+                <div key={soulTick} className="soulcards soulroll">
+                  {(pills.length > 2 ? [0, 1].map((k) => pills[(soulTick + k) % pills.length]) : pills).map((n) => (
                     <button key={n.key} className="soulcard" onClick={() => open(n.ask)}>
                       <span className={`souldot ${n.valence}`} />
                       <span className="soulcard-t">{n.pill}</span>
