@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { greenGrid, greenDims, pinDims } from "../lib/green.js";
+import { greenGrid, greenDims, pinDims, pinZoneUV } from "../lib/green.js";
 import { yardsBetween } from "../lib/geo.js";
 import BookGreen from "./BookGreen.jsx";
 
@@ -14,7 +14,7 @@ const hasWebGL = (() => {
   } catch { return false; }
 })();
 
-export default function GreenView({ data, position, pinPos, holeNumber, approachDeg, onRead }) {
+export default function GreenView({ data, position, pinPos, holeNumber, approachDeg, onRead, voicePin }) {
   const grid = useMemo(() => greenGrid(data), [data]);
   const [ball, setBall] = useState(null);
   const [pin, setPin] = useState(null);
@@ -44,6 +44,13 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
     }
     setPin({ u, v });
   }, [grid, pinPos, pin]);
+
+  // a spoken "pin is back left" overrides whatever the flag was doing
+  useEffect(() => {
+    if (!voicePin || !grid) return;
+    const uv = pinZoneUV(grid, approachDeg, voicePin);
+    if (uv) setPin(uv);
+  }, [voicePin, grid, approachDeg]);
   useEffect(() => {
     if (!grid || !position || ball) return;
     const uv = grid.toUV(position.latitude, position.longitude);

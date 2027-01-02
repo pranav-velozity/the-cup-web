@@ -193,7 +193,7 @@ export default function Entry() {
     if (m) {
       ctx.match = {
         format: m.format, score: `${m.nameA} ${mscore(holes).a}-${mscore(holes).b} ${m.nameB}`,
-        thru: holes.filter((h) => h).length, playAll: m.playAll,
+        thru: holes.filter((h) => h).length, holesRemaining: 18 - holes.filter((h) => h).length, playAll: m.playAll,
         net: !!sheet?.net,
       };
     }
