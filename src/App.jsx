@@ -19,6 +19,7 @@ import AdminView from "./screens/AdminView.jsx";
 import Gallery from "./screens/Gallery.jsx";
 import EditTournament from "./screens/EditTournament.jsx";
 import Round from "./screens/Round.jsx";
+import Game from "./screens/Game.jsx";
 import Rounds from "./screens/Rounds.jsx";
 import Groups from "./screens/Groups.jsx";
 import GroupDetail from "./screens/GroupDetail.jsx";
@@ -41,7 +42,7 @@ function Shell() {
     hub: <Hub />, roster: <Roster />, pairings: <Pairings />,
     board: <Board />, entry: <Entry />, notifs: <Notifications />,
     adminview: <AdminView />, gallery: <Gallery />, edit: <EditTournament />,
-    round: <Round />, rounds: <Rounds />, groups: <Groups />, group: <GroupDetail />,
+    round: <Round />, rounds: <Rounds />, groups: <Groups />, group: <GroupDetail />, game: <Game />,
   };
   const showNav = ["home", "hub", "board", "rounds", "groups"].includes(screen);
 

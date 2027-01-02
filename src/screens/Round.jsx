@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useApi, useRoundsApi, useGroupsApi, usePacksApi } from "../api.js";
+import { useApi, useRoundsApi, useGroupsApi, usePacksApi, useGoalsApi } from "../api.js";
 import CourseView from "../components/CourseView.jsx";
 import GreenView from "../components/GreenView.jsx";
 import { onGreen, greenGrid, greenDims, pinDims } from "../lib/green.js";
+import { buildSoul } from "../lib/soul.js";
 import CaddiShell from "../components/CaddiShell.jsx";
 import { windForHole, playsLike, bearingBetween, riseToGreen } from "../lib/geo.js";
 import { yardsBetween } from "../lib/geo.js";
@@ -53,6 +54,7 @@ export default function Round() {
   const [statRedo, setStatRedo] = useState(null);
   const [, setStatTick] = useState(0);
   const fireNudgeRef = useRef(null);
+  const soulRef = useRef(null);         // who's playing: patterns + goals for cAddi
 
   useEffect(() => {
     if (!params?.roundId) return;
@@ -256,6 +258,8 @@ export default function Round() {
       setStatRedo(null);
       if (next != null && par && next < par)
         fireNudge("score_react", { justScored: { hole: sel + 1, gross: next, par, label: next <= par - 2 ? "eagle or better" : "birdie" } });
+      if (next != null && par && next >= par + 2)
+        fireNudge("score_react", { justScored: { hole: sel + 1, gross: next, par, label: "rough hole — one forward reset cue from their patterns, positive image only" } }, `reset:${sel + 1}`);
     } catch (e) { setErr(e.message); }
   };
 
@@ -296,6 +300,10 @@ export default function Round() {
       handicapIndex: round?.handicap_index ?? null,
       hole: sel + 1,
       stage: view, posted: !editable,
+      patterns: soulRef.current?.soul?.neurons
+        ? [...soulRef.current.soul.neurons].sort((a, b) => b.mag - a.mag).slice(0, 4).map((n) => n.pill)
+        : undefined,
+      goals: soulRef.current?.goals?.length ? soulRef.current.goals.map((g) => g.title) : undefined,
       score: { gross: round?.gross_total, vsPar: round?.vs_par, stableford: round?.stableford, holesPlayed: round?.holes_played },
     };
     if (sc) ctx.holeFacts = { par: sc.par[sel], yards: sc.yards[sel], si: sc.si[sel] };
