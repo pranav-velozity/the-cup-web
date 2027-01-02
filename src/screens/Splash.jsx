@@ -121,7 +121,7 @@ export default function Splash({ onDone }) {
           if (Math.cos(th) > 0.35) lx = Math.min(lx, W - tw - 10);
           else if (Math.cos(th) < -0.35) lx = Math.max(lx, tw + 10);
           else lx = Math.max(tw / 2 + 10, Math.min(W - tw / 2 - 10, lx));
-          x.fillStyle = `rgba(63,66,72,${0.5 * ringA})`;
+          x.fillStyle = `rgba(17,18,20,${0.9 * ringA})`;
           x.textAlign = Math.abs(Math.cos(th)) < 0.35 ? "center" : Math.cos(th) > 0 ? "left" : "right";
           x.fillText(d.l, lx, ly);
         }
