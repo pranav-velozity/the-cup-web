@@ -47,7 +47,7 @@ export default function Game() {
 
   return (
     <div className="screen">
-      <Bar title="Your game" onBack={() => go("home")} />
+      <Bar title="neuron+" onBack={() => go("home")} />
       <div className="pad pad-dock">
         {!loaded ? <Spinner /> : (
           <>
@@ -57,7 +57,7 @@ export default function Game() {
               onDim={(d) => openAsk(`Tell me about my ${d.toLowerCase()} — what do you see?`)} />
             {pills.length === 0 && (
               <p className="muted" style={{ textAlign: "center", fontSize: 12.5 }}>
-                One round with putts and fairways and your soul starts to light up.
+                One round with putts and fairways and your neuron+ starts to light up.
               </p>
             )}
             <div className="soulpills">

@@ -802,7 +802,8 @@ body {
   background: rgba(255,253,246,.85); font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer;
   box-shadow: var(--glass-sh-sm); white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---- the golf soul ---- */
+/* ---- neuron+ ---- */
+.lab .nplus { color: var(--gold); font-weight: 900; }
 .soulline { font-size: 13.5px; line-height: 1.55; color: var(--ink); margin: 6px 0 2px; }
 .soulpills { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
 .soulpill { border-radius: 999px; padding: 9px 15px; font-size: 12px; font-weight: 700; color: var(--ink);

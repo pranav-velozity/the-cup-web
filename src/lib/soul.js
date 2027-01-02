@@ -36,8 +36,8 @@ export function buildSoul(stats, hcp, goals = []) {
       key: "threePutts", dim: "SHORT GAME", metric: "three_putts",
       value: g.putting.avgPerHole,
       pill: d > 0.4
-        ? `${tp} three-putts a round — ${band.label} averages ${band.threePutts}`
-        : `${tp} three-putts a round — better than ${band.label}'s ${band.threePutts}`,
+        ? `lag it inside three feet and you putt like ${band.label} — ${tp} a round waiting to be claimed`
+        : `you're really good on the greens — ${tp} three-putts a round, better than ${band.label}`,
       ask: "Look at my putting — how do I cut the three-putts?",
       valence: d > 0.4 ? "leak" : "strength", mag: mag(d, 2),
       goal: goalMetrics.has("three_putts") || goalMetrics.has("putts"),
@@ -51,8 +51,8 @@ export function buildSoul(stats, hcp, goals = []) {
       key: "fw", dim: "LONG GAME", metric: "fairways",
       value: `${g.fairways.hitPercent}%`,
       pill: d < -4
-        ? `${g.fairways.hitPercent}% fairways — ${band.label} finds ${band.fw}%`
-        : `${g.fairways.hitPercent}% fairways — ${band.label} averages ${band.fw}%`,
+        ? `one smooth swing, favorite club off the tee — ${g.fairways.hitPercent}% today, ${band.fw}% is yours to take`
+        : `you find fairways — ${g.fairways.hitPercent}%, ahead of ${band.label}'s ${band.fw}%`,
       ask: "How do I hit more fairways?",
       valence: d < -4 ? "leak" : "strength", mag: mag(d, 14),
       goal: goalMetrics.has("fairways"),
@@ -60,7 +60,7 @@ export function buildSoul(stats, hcp, goals = []) {
     if (bias) neurons.push({
       key: "miss", dim: "MISSES", metric: "fairways",
       value: bias === "right" ? "R" : "L",
-      pill: `your miss is ${bias} — ${g.fairways["miss" + (bias === "right" ? "Right" : "Left")]} of ${g.fairways.n} drives`,
+      pill: `aim the ${bias === "right" ? "left" : "right"} edge and let your shape work for you`,
       ask: `My miss is ${bias} off the tee — what should I work on?`,
       valence: "leak", mag: 0.5,
       goal: false,
@@ -72,8 +72,8 @@ export function buildSoul(stats, hcp, goals = []) {
       key: "gir", dim: "LONG GAME", metric: "custom",
       value: `${g.putting.girPercent}%`,
       pill: d >= 0
-        ? `${g.putting.girPercent}% greens in regulation — ${band.label} hits ${band.gir}%`
-        : `${g.putting.girPercent}% GIR — ${band.label} hits ${band.gir}%`,
+        ? `you're striking it pure — ${g.putting.girPercent}% greens, ahead of ${band.label}'s ${band.gir}%`
+        : `commit to the middle of the green — one more a side takes ${g.putting.girPercent}% past ${band.gir}%`,
       ask: "How do I hit more greens?",
       valence: d >= 0 ? "strength" : "leak", mag: mag(d, 15),
       goal: false,
@@ -85,8 +85,8 @@ export function buildSoul(stats, hcp, goals = []) {
       key: "doubles", dim: "MISSES", metric: "doubles",
       value: g.doublesPerRound,
       pill: d > 0.3
-        ? `${g.doublesPerRound} doubles a round — ${band.label} makes ${band.doubles}`
-        : `${g.doublesPerRound} doubles a round — tidier than ${band.label}'s ${band.doubles}`,
+        ? `take your par and walk — smart golf on the hard holes is worth ${Math.round((d) * 20) / 10} shots a round`
+        : `you keep the card clean — ${g.doublesPerRound} a round, tidier than ${band.label}`,
       ask: "How do I stop making doubles?",
       valence: d > 0.3 ? "leak" : "strength", mag: mag(d, 2),
       goal: goalMetrics.has("doubles"),
@@ -97,7 +97,9 @@ export function buildSoul(stats, hcp, goals = []) {
     neurons.push({
       key: "pen", dim: "MISSES", metric: "penalties",
       value: g.penaltiesPerRound,
-      pill: `${g.penaltiesPerRound} penalties a round — ${band.label} drops ${band.pen}`,
+      pill: d > 0.3
+        ? `the smart line keeps it in play — ${g.penaltiesPerRound} shots a round ready to come back to you`
+        : `you keep it in play — ${g.penaltiesPerRound} a round, tighter than ${band.label}`,
       ask: "Where are my penalties coming from?",
       valence: d > 0.3 ? "leak" : "strength", mag: mag(d, 1.5),
       goal: goalMetrics.has("penalties"),
@@ -112,7 +114,7 @@ export function buildSoul(stats, hcp, goals = []) {
       neurons.push({
         key: "leakpar", dim: "LONG GAME", metric: "custom",
         value: `+${wv}`,
-        pill: `${wn} cost you most — +${wv} a hole`,
+        pill: `${wn}: play to your favorite number and they become scoring holes`,
         ask: `I lose the most on ${wn} — how do I play them better?`,
         valence: "leak", mag: mag(wv, 0.8), goal: false,
       });
@@ -125,6 +127,44 @@ export function buildSoul(stats, hcp, goals = []) {
         valence: "strength", mag: mag(0.5 - bv, 0.8), goal: false,
       });
     }
+  }
+
+  const mo = g.momentum;
+  if (mo?.bounceBack && mo.bounceBack.opportunities >= 5) {
+    const good = mo.bounceBack.rate >= 50;
+    neurons.push({
+      key: "bounce", dim: "MOMENTUM", metric: "custom",
+      value: `${mo.bounceBack.rate}%`,
+      pill: good
+        ? `you're really good at bouncing back — ${mo.bounceBack.rate}% of tough holes get answered with a solid one`
+        : `one calm swing after a tough hole — your reset is ${mo.bounceBack.rate}% and climbing`,
+      ask: good ? "What makes my bounce-backs work?" : "Give me a reset routine for after a tough hole.",
+      valence: good ? "strength" : "leak", mag: mag(mo.bounceBack.rate - 50, 30), goal: false,
+    });
+  }
+  if (mo?.tilt && mo.tilt.opportunities >= 5) {
+    const cool = mo.tilt.ratio <= 1.3;
+    neurons.push({
+      key: "tilt", dim: "MOMENTUM", metric: "custom",
+      value: cool ? "❄" : "↺",
+      pill: cool
+        ? `ice in the veins — one tough hole stays one tough hole`
+        : `the hole after a tough one is your reset hole — middle of the green wins it every time`,
+      ask: cool ? "How do I keep my cool game going?" : "How do I reset after a tough hole?",
+      valence: cool ? "strength" : "leak", mag: mag(mo.tilt.ratio - 1, 1.5), goal: false,
+    });
+  }
+  if (mo?.finish) {
+    const fade = mo.finish.last4PerHole - mo.finish.restPerHole;
+    if (Math.abs(fade) > 0.2) neurons.push({
+      key: "finish", dim: "MOMENTUM", metric: "custom",
+      value: fade > 0 ? "15–18" : "💪",
+      pill: fade > 0
+        ? `holes 15–18: one extra club and full commitment — that's your next level`
+        : `you finish strong — the last four holes belong to you`,
+      ask: fade > 0 ? "Help me finish rounds stronger." : "Why do I finish so well?",
+      valence: fade > 0 ? "leak" : "strength", mag: mag(fade, 1), goal: false,
+    });
   }
 
   // one headline neuron per dimension on the orb; the rest live in the room

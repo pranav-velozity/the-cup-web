@@ -413,7 +413,7 @@ export default function Home() {
           const pills = [soul?.leak, soul?.strength].filter(Boolean);
           return (
             <>
-              <div className="lab" style={{ marginTop: 22 }}>Your game</div>
+              <div className="lab" style={{ marginTop: 22 }}>neuron<span className="nplus">+</span></div>
               {soul?.sentence && <div className="soulline">{soul.sentence}</div>}
               <SoulOrb headliners={soul?.headliners || []} litDims={soul?.litDims || []} height={252}
                 onNeuron={(n) => open(n.ask)}
@@ -426,7 +426,7 @@ export default function Home() {
                 </div>
               ) : (
                 <p className="muted" style={{ textAlign: "center", fontSize: 12.5 }}>
-                  Play a round, tap in putts and fairways — your soul lights up from there.
+                  Play a round, tap in putts and fairways — your neuron+ lights up from there.
                 </p>
               )}
             </>
