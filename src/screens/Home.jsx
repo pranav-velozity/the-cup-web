@@ -423,7 +423,7 @@ export default function Home() {
 
         {(() => {
           const soul = buildSoul(gstats, ghcp, goals);
-          const open = (q) => send(q);
+          const open = (q) => { send(q); ptr.ref?.current?.scrollTo?.({ top: 0, behavior: "smooth" }); };
           const pills = [soul?.leak, soul?.strength].filter(Boolean);
           return (
             <>

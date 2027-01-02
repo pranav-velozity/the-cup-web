@@ -815,8 +815,6 @@ body {
 .homedock.docktop .homechips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .homedock.docktop .homechips::-webkit-scrollbar { display: none; }
 .homedock.docktop .homechips .honorbtn { flex: 0 0 auto; padding: 7px 11px; font-size: 12px; white-space: nowrap; }
-.homedock.docktop .caddibar input { border: 1.5px solid #E7CD86;
-  box-shadow: 0 6px 18px rgba(245,189,37,.18), inset 0 1px 0 rgba(255,255,255,.9); }
 
 /* the car-park debrief */
 .debrief { border: 1px solid rgba(231,205,134,.7); border-radius: 18px; padding: 14px 15px; margin-top: 12px;
@@ -849,7 +847,8 @@ body {
 .cshell.inline .cfeed { position: static; margin: 10px 0 0; max-height: none;
   border: none; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
   animation: none; }
-.cshell.inline .cfeed-bar { padding: 6px 2px; border-bottom: none; }
+.cshell.inline { overflow-x: hidden; }
+.cshell.inline .cfeed-bar { padding: 6px 2px; border-bottom: none; flex-wrap: wrap; row-gap: 6px; }
 .cshell.inline .clog { padding: 4px 2px 8px; }
 .cshell.inline .cdock { position: sticky; bottom: 0; padding-left: 0; padding-right: 0; }
 .gfs-x.gfs-pin { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); left: 16px; right: auto;
