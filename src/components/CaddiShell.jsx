@@ -64,10 +64,12 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
   };
 
   const startListening = (auto = false) => {
+    let heard = ""; // iOS often never marks a result final — keep the interim
     vStart({ auto,
-      onInterim: (t) => setInput(t),
+      onInterim: (t) => { heard = t; setInput(t); },
       onFinal: (t) => {
-        if (t) { autoLoop.current = true; send(t); }
+        const q = (t || heard).trim();
+        if (q) { autoLoop.current = true; send(q); }
         else autoLoop.current = false;
       } });
   };
@@ -147,12 +149,14 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
               </button>
             )}
             <div className="cpersona">
-              <button className={`cpill${persona === "classic" ? " on" : ""}`} onClick={() => setPersonaSafe("classic")}>Serious</button>
-              <button className={`cpill${persona === "needle" ? " on" : ""}`} onClick={() => setPersonaSafe("needle")}>Sarcastic</button>
-            </div>
-            <div className="cpersona">
-              <button className={`cpill${profile === "consult" ? " on" : ""}`} title="cAddi waits for your question" onClick={() => setProfileSafe("consult")}>Consult</button>
-              <button className={`cpill${profile === "advise" ? " on" : ""}`} title="cAddi calls the shot unprompted" onClick={() => setProfileSafe("advise")}>Advise</button>
+              <button className="ctoggle" title="Tap to switch tone"
+                onClick={() => setPersonaSafe(persona === "needle" ? "classic" : "needle")}>
+                {persona === "needle" ? "Sarcastic" : "Serious"} <i>⇄</i>
+              </button>
+              <button className="ctoggle" title="Consult waits for you; Advise calls the shot"
+                onClick={() => setProfileSafe(profile === "advise" ? "consult" : "advise")}>
+                {profile === "advise" ? "Advise" : "Consult"} <i>⇄</i>
+              </button>
             </div>
             <button className="csheet-x" onClick={() => { setOpenFeed(false); autoLoop.current = false; }}>⌄</button>
           </div>
@@ -187,11 +191,12 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
               {voiceOn ? "\uD83D\uDD0A voice" : "\uD83D\uDD07 voice"}
             </button>
           )}
-          <button className={`cpill${persona === "classic" ? " on" : ""}`} onClick={() => setPersonaSafe("classic")}>Serious</button>
-          <button className={`cpill${persona === "needle" ? " on" : ""}`} onClick={() => setPersonaSafe("needle")}>Sarcastic</button>
-          <span className="cmeta-sep" />
-          <button className={`cpill${profile === "consult" ? " on" : ""}`} onClick={() => setProfileSafe("consult")}>Consult</button>
-          <button className={`cpill${profile === "advise" ? " on" : ""}`} onClick={() => setProfileSafe("advise")}>Advise</button>
+          <button className="ctoggle" onClick={() => setPersonaSafe(persona === "needle" ? "classic" : "needle")}>
+            {persona === "needle" ? "Sarcastic" : "Serious"} <i>⇄</i>
+          </button>
+          <button className="ctoggle" onClick={() => setProfileSafe(profile === "advise" ? "consult" : "advise")}>
+            {profile === "advise" ? "Advise" : "Consult"} <i>⇄</i>
+          </button>
         </div>
       )}
     </div>
