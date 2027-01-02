@@ -8,6 +8,16 @@ import { Wordmark } from "../components.jsx";
 //  First-ever open gets the full ceremony; returns are brisk.
 // ============================================================
 const N = 110;
+const DIMS = [
+  { l: "LONG GAME", a: -90 }, { l: "MISSES", a: -18 }, { l: "GAINS", a: 54 },
+  { l: "SHORT GAME", a: 126 }, { l: "MOMENTUM", a: 198 },
+];
+// example neurons so the orb previews its finished self
+const SAMPLES = [
+  { a: -90, v: "+1", leak: true, at: 0.55, r: 16 },
+  { a: 126, v: "2.1", leak: true, at: 0.62, r: 14 },
+  { a: 54, v: "+0.2", leak: false, at: 0.69, r: 11 },
+];
 
 export default function Splash({ onDone }) {
   const hostRef = useRef(null);
@@ -97,6 +107,40 @@ export default function Splash({ onDone }) {
           x.fill();
         }
       }
+      // the frame of the soul fades in once the web is mostly built
+      const ringA = Math.max(0, Math.min(1, (t - 0.45) / 0.15));
+      if (ringA > 0) {
+        x.textBaseline = "middle";
+        const RING = R + 28;
+        for (const d of DIMS) {
+          const th = (d.a * Math.PI) / 180;
+          let lx = CX + Math.cos(th) * RING;
+          const ly = CY + Math.sin(th) * RING * 0.92;
+          lx = Math.max(10, Math.min(W - 10, lx));
+          x.fillStyle = `rgba(63,66,72,${0.5 * ringA})`;
+          x.font = "800 8px system-ui";
+          x.textAlign = Math.abs(Math.cos(th)) < 0.35 ? "center" : Math.cos(th) > 0 ? "left" : "right";
+          x.fillText(d.l, lx, ly);
+        }
+        // example neurons pop in with a spring
+        for (const sm of SAMPLES) {
+          if (t < sm.at) continue;
+          const age = Math.min(1, (t - sm.at) * 14);
+          const spring = age < 1 ? 1 + Math.sin(age * Math.PI) * 0.25 : 1;
+          const th = (sm.a * Math.PI) / 180;
+          const px = CX + Math.cos(th) * R * 0.64, py = CY + Math.sin(th) * R * 0.6;
+          const r = sm.r * spring;
+          const glow = x.createRadialGradient(px, py, r * 0.4, px, py, r * 2);
+          glow.addColorStop(0, sm.leak ? `rgba(245,189,37,${0.3 * age})` : `rgba(46,125,91,${0.26 * age})`);
+          glow.addColorStop(1, "rgba(245,189,37,0)");
+          x.fillStyle = glow; x.beginPath(); x.arc(px, py, r * 2, 0, 7); x.fill();
+          x.fillStyle = sm.leak ? "#F2BC32" : "#3B8A66";
+          x.globalAlpha = age; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); x.globalAlpha = 1;
+          x.fillStyle = "#FFFFFF"; x.textAlign = "center";
+          x.font = `800 ${Math.max(8, r * 0.6)}px system-ui`;
+          x.fillText(sm.v, px, py + 0.5);
+        }
+      }
       if (t > 0.5 && !wordShown) { wordShown = true; setWord(true); }
       if (t >= 1 && !doneCalled) { doneCalled = true; setOut(true); }
       raf = requestAnimationFrame(frame);
@@ -108,7 +152,10 @@ export default function Splash({ onDone }) {
   return (
     <div className={`splash5${out ? " out" : ""}`} onTransitionEnd={() => out && onDone()}>
       <div ref={hostRef} className="sp5-orb" />
-      <div className={`sp5-word${word ? " in" : ""}`}><Wordmark size={40} /></div>
+      <div className={`sp5-word${word ? " in" : ""}`}>
+        <Wordmark size={40} />
+        <div className="sp5-tag">with neuron<b>+</b> · for connected game improvement</div>
+      </div>
     </div>
   );
 }

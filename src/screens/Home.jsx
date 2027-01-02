@@ -188,6 +188,7 @@ export default function Home() {
   const [snd, setSnd] = useState(soundOn());
   const [ask, setAsk] = useState("");
   const [askBusy, setAskBusy] = useState(false);
+  const convoRef = useRef(null);
   const PROMPTS = ["Set a goal", "Set up a tournament", "Play a quick round", "Join with a code"];
   const [pIdx, setPIdx] = useState(0);
   useEffect(() => {
@@ -343,6 +344,7 @@ export default function Home() {
 
 
 
+        <div ref={convoRef} />
         {convo.length > 0 && (
           <div className="homeconvo">
             {convo.map((m, i) => (
@@ -423,11 +425,17 @@ export default function Home() {
 
         {(() => {
           const soul = buildSoul(gstats, ghcp, goals);
-          const open = (q) => { send(q); ptr.ref?.current?.scrollTo?.({ top: 0, behavior: "smooth" }); };
+          const open = (q) => {
+            send(q);
+            setTimeout(() => convoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
+          };
           const pills = [soul?.leak, soul?.strength].filter(Boolean);
           return (
             <>
-              <div className="lab" style={{ marginTop: 22 }}>neuron<span className="nplus">+</span></div>
+              <div className="lab" style={{ marginTop: 22, display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span>neuron<span className="nplus">+</span></span>
+                <span style={{ fontWeight: 700, letterSpacing: ".02em", textTransform: "none", fontSize: 10.5, color: "var(--mut)" }}>for connected game improvement</span>
+              </div>
               <SoulOrb headliners={soul?.headliners || []} litDims={soul?.litDims || []} height={252}
                 onNeuron={(n) => open(n.ask)}
                 onDim={(d) => open(`Tell me about my ${d.toLowerCase()} — what do you see?`)} />
