@@ -306,6 +306,20 @@ export default function Round() {
       goals: soulRef.current?.goals?.length ? soulRef.current.goals.map((g) => g.title) : undefined,
       score: { gross: round?.gross_total, vsPar: round?.vs_par, stableford: round?.stableford, holesPlayed: round?.holes_played },
     };
+    // the full card, hole by hole with the captured stats, so "where did I
+    // lose shots" is answerable from what the player actually did
+    if (sc && round?.holes?.length) {
+      ctx.card = round.holes.map((g, i) => {
+        if (g == null) return null;
+        const par = sc.par[i], d = g - par;
+        let s = `H${i + 1} par${par} si${sc.si[i]}: ${g} (${d === 0 ? "E" : d > 0 ? `+${d}` : d})`;
+        const pu = round.putts?.[i]; if (pu != null) s += `, ${pu} putts`;
+        const fw = round.fairways?.[i];
+        if (fw) s += fw === "hit" ? ", fairway hit" : `, fairway missed ${fw}`;
+        const pen = round.penalties?.[i]; if (pen) s += `, ${pen} penalty`;
+        return s;
+      }).filter(Boolean).join("; ");
+    }
     if (sc) ctx.holeFacts = { par: sc.par[sel], yards: sc.yards[sel], si: sc.si[sel] };
     if (packHole) {
       const green = packHole.map?.points?.green || packHole.geometry?.green || {};
