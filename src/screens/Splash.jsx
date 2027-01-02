@@ -79,7 +79,9 @@ export default function Splash({ onDone }) {
         x.beginPath(); x.arc(q.sx, q.sy, 1.2 * q.s * (1.6 - 0.6 * age), 0, 7); x.fill();
       }
       // synapses draw themselves between 15% and 75%
-      const linkT = Math.max(0, Math.min(1, (t - 0.15) / 0.6));
+      // the order of becoming: neurons and dimensions first, then the
+      // connections knit them together — which is how things happen
+      const linkT = Math.max(0, Math.min(1, (t - 0.32) / 0.55));
       x.lineWidth = 0.6;
       for (const e of edges) {
         if (e.born > linkT) continue;
@@ -108,7 +110,7 @@ export default function Splash({ onDone }) {
         }
       }
       // the frame of the soul fades in once the web is mostly built
-      const ringA = Math.max(0, Math.min(1, (t - 0.45) / 0.15));
+      const ringA = Math.max(0, Math.min(1, (t - 0.05) / 0.12));
       if (ringA > 0) {
         x.textBaseline = "middle";
         const RING = R + 28;
