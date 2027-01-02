@@ -48,7 +48,7 @@ export default function Game() {
   return (
     <div className="screen">
       <Bar title="neuron+" onBack={() => go("home")} />
-      <div className="pad pad-dock">
+      <div className="pad" style={{ paddingBottom: 8 }}>
         {!loaded ? <Spinner /> : (
           <>
             <div className="gamehead">

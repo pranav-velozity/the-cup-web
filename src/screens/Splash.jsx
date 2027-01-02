@@ -15,12 +15,8 @@ export default function Splash({ onDone }) {
   const [word, setWord] = useState(false);
 
   useEffect(() => {
-    let first = false;
-    try {
-      first = !localStorage.getItem("caddi-seen");
-      localStorage.setItem("caddi-seen", "1");
-    } catch { /* fine */ }
-    const DUR = first ? 9000 : 4200;
+    const DUR = 15000; // the full ceremony, every open
+    try { localStorage.setItem("caddi-seen", "1"); } catch { /* fine */ }
 
     const host = hostRef.current;
     const cv = document.createElement("canvas");
