@@ -70,6 +70,11 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
   return (
     <div className={fs ? "greenfs" : "greenwrap"}>
       {fs && <button className="gfs-x gfs-close" onClick={() => setFs(false)}>✕ Close</button>}
+      {fs && (
+        <button className="gfs-x gfs-pin" onClick={() => setPlacing(placing === "pin" ? "ball" : "pin")}>
+          {placing === "pin" ? "Tap the green to set the pin" : "Move pin"}
+        </button>
+      )}
       <div className="greenread">
         {solved ? (
           <>

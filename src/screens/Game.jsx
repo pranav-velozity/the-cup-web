@@ -60,8 +60,8 @@ export default function Game() {
                     <i onClick={async (e) => { e.stopPropagation(); try { await goalsApi.archive(g.id); setGoals(await goalsApi.list()); } catch { /* fine */ } }}>✕</i>
                   </button>
                 )) : (
-                  <button className="goalrow" onClick={() => nudgeBus.current?.ask?.("I want to set a goal for my golf — help me pick the right one from my numbers.")}>
-                    🎯 <span>Set your first goal — cAddi will hold you to it</span>
+                  <button className="goalrow goalnew" onClick={() => nudgeBus.current?.ask?.("I want to set a goal for my golf — help me pick the right one from my numbers.")}>
+                    🎯 <span>New goal</span>
                   </button>
                 )}
               </div>
@@ -84,7 +84,7 @@ export default function Game() {
           </>
         )}
       </div>
-      <CaddiShell context={context} bus={nudgeBus} opener={params?.seed || null}
+      <CaddiShell inline context={context} bus={nudgeBus} opener={params?.seed || null}
         placeholder="Ask about your game…" />
     </div>
   );
