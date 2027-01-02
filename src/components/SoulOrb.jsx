@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 // ============================================================
 
 const DIMS = [
-  { l: "LONG GAME", a: -90 }, { l: "MISSES", a: -18 }, { l: "GAINS", a: 54 },
+  { l: "LONG GAME", a: -90 }, { l: "MISSES", a: -18 }, { l: "STROKES GAINED", a: 54 },
   { l: "SHORT GAME", a: 126 }, { l: "MOMENTUM", a: 198 },
 ];
 const N = 110;
@@ -114,7 +114,11 @@ export default function SoulOrb({ headliners = [], litDims = [], height = 300, t
         const th = (d.a * Math.PI) / 180;
         let lx = CX + Math.cos(th) * RING;
         const ly = CY + Math.sin(th) * RING * 0.92;
-        lx = Math.max(8, Math.min(W - 8, lx));
+        x.font = "800 7.5px system-ui";
+        const tw = x.measureText(d.l).width;
+        if (Math.cos(th) > 0.35) lx = Math.min(lx, W - tw - 8);
+        else if (Math.cos(th) < -0.35) lx = Math.max(lx, tw + 8);
+        else lx = Math.max(tw / 2 + 8, Math.min(W - tw / 2 - 8, lx));
         x.fillStyle = lit ? "rgba(63,66,72,.85)" : "rgba(63,66,72,.22)";
         x.font = "800 7.5px system-ui";
         x.textAlign = Math.abs(Math.cos(th)) < 0.35 ? "center" : Math.cos(th) > 0 ? "left" : "right";

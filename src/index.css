@@ -806,6 +806,11 @@ body {
 .lab .nplus { color: var(--gold); font-weight: 900; }
 .soulline { font-size: 13.5px; line-height: 1.55; color: var(--ink); margin: 6px 0 2px; }
 .soulpills { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
+.soulpills.row { flex-direction: row; overflow-x: auto; padding-bottom: 6px;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.soulpills.row::-webkit-scrollbar { display: none; }
+.soulpills.row .soulpill { flex: 0 0 auto; max-width: 240px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; }
 .soulpill { border-radius: 999px; padding: 9px 15px; font-size: 12px; font-weight: 700; color: var(--ink);
   background: #FFFFFF; cursor: pointer; text-align: left; box-shadow: var(--glass-sh-sm); }
 .soulpill.leak { border: 1px solid rgba(231,205,134,.85); }
@@ -877,7 +882,7 @@ body {
   margin-top: -26px; }
 .sp5-word.in { opacity: 1; transform: none; }
 .sp5-word { display: flex; flex-direction: column; align-items: center; gap: 7px; }
-.sp5-tag { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #8F6B00; }
+.sp5-tag { font-size: 14px; font-weight: 700; letter-spacing: .04em; color: #8F6B00; }
 .sp5-tag b { color: var(--gold); }
 
 /* neuron+ room: handicap + the contracts */

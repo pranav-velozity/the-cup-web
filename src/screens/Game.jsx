@@ -74,7 +74,7 @@ export default function Game() {
                 One round with putts and fairways and your neuron+ starts to light up.
               </p>
             )}
-            <div className="soulpills">
+            <div className="soulpills row">
               {pills.map((n) => (
                 <button key={n.key} className={`soulpill ${n.valence}`} onClick={() => openAsk(n.ask)}>
                   {n.pill} ›
