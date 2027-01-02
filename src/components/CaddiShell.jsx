@@ -209,7 +209,7 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
       {inline && (
         <div className="cmeta">
           {status.voice && (
-            <button className={`cpill${voiceOn ? " on" : ""}`}
+            <button className={`ctoggle${voiceOn ? "" : " off"}`}
               onClick={() => { const v = !voiceOn; primeAudio(); setVoiceOn(v); if (!v) autoLoop.current = false; }}>
               {voiceOn ? "\uD83D\uDD0A voice" : "\uD83D\uDD07 voice"}
             </button>

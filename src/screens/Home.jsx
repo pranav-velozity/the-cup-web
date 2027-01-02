@@ -129,6 +129,38 @@ import { usePullToRefresh, pullIndicatorStyle } from "../lib/usePullToRefresh.js
 // thing, else start a quick round), the cAddi bar as the front door for
 // everything else, and one unified "Your golf" list. cAddi parses the ask
 // server-side and opens the matching screen PRE-FILLED — it never creates.
+// The neuron ticker: a window two cards tall; the column glides up one card
+// at a time, the next card entering from below. No blinking, no remounting
+// of what's visible — after each glide the list shifts and the transform
+// resets with the transition off, so the frame is pixel-identical.
+function SoulTicker({ pills, onOpen }) {
+  const [idx, setIdx] = useState(0);
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    if (pills.length <= 2) return;
+    const t = setInterval(() => {
+      setGo(true);
+      setTimeout(() => { setGo(false); setIdx((v) => (v + 1) % pills.length); }, 600);
+    }, 3600);
+    return () => clearInterval(t);
+  }, [pills.length]);
+  if (!pills.length) return null;
+  const show = pills.length > 2 ? [0, 1, 2].map((k) => pills[(idx + k) % pills.length]) : pills;
+  return (
+    <div className={`soulticker${pills.length <= 2 ? " short" : ""}`}>
+      <div className={`soulticker-col${go ? " go" : ""}`}>
+        {show.map((n, i) => (
+          <button key={`${n.key}-${idx + i}`} className="soulcard" onClick={() => onOpen(n.ask)}>
+            <span className={`souldot ${n.valence}`} />
+            <span className="soulcard-t">{n.pill}</span>
+            <span className="soulcard-c">›</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function fmtDate(d) {
   if (!d) return "";
   try { return new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" }); }
@@ -199,12 +231,6 @@ export default function Home() {
   const [convo, setConvo] = useState([]);     // the concierge conversation
   const [draft, setDraft] = useState({});     // the growing setup draft
   const autoLoop = useRef(false);
-  // neuron+ cards roll bottom-to-top, two at a time, medium pace
-  const [soulTick, setSoulTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setSoulTick((v) => v + 1), 3600);
-    return () => clearInterval(t);
-  }, []);
   const listen = (auto = false) => {
     let heard = ""; // iOS often never marks a result final — keep the interim
     startListening({ auto,
@@ -450,15 +476,7 @@ export default function Home() {
                 onNeuron={(n) => open(n.ask)}
                 onDim={(d) => open(`Tell me about my ${d.toLowerCase()} — what do you see?`)} />
               {pills.length ? (
-                <div key={soulTick} className="soulcards soulroll">
-                  {(pills.length > 2 ? [0, 1].map((k) => pills[(soulTick + k) % pills.length]) : pills).map((n) => (
-                    <button key={n.key} className="soulcard" onClick={() => open(n.ask)}>
-                      <span className={`souldot ${n.valence}`} />
-                      <span className="soulcard-t">{n.pill}</span>
-                      <span className="soulcard-c">›</span>
-                    </button>
-                  ))}
-                </div>
+                <SoulTicker pills={pills} onOpen={open} />
               ) : (
                 <p className="muted" style={{ textAlign: "center", fontSize: 12.5 }}>
                   Play a round, tap in putts and fairways — your neuron+ lights up from there.
