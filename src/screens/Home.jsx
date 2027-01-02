@@ -434,17 +434,21 @@ export default function Home() {
           const pills = [soul?.leak, soul?.strength].filter(Boolean);
           return (
             <>
-              <div className="lab" style={{ marginTop: 22, display: "flex", alignItems: "baseline", gap: 8 }}>
-                <span>neuron<span className="nplus">+</span></span>
+              <div className="lab" style={{ marginTop: 36, display: "flex", alignItems: "baseline", gap: 8 }}>
+                <span style={{ color: "#111213" }}>your neuron+</span>
                 <span style={{ fontWeight: 700, letterSpacing: ".02em", textTransform: "none", fontSize: 10.5, color: "var(--gold2)" }}>for connected game improvement</span>
               </div>
               <SoulOrb headliners={soul?.headliners || []} litDims={soul?.litDims || []} height={252}
                 onNeuron={(n) => open(n.ask)}
                 onDim={(d) => open(`Tell me about my ${d.toLowerCase()} — what do you see?`)} />
               {pills.length ? (
-                <div className="soulpills">
+                <div className="soulcards">
                   {pills.map((n) => (
-                    <button key={n.key} className={`soulpill ${n.valence}`} onClick={() => open(n.ask)}>{n.pill} ›</button>
+                    <button key={n.key} className="soulcard" onClick={() => open(n.ask)}>
+                      <span className={`souldot ${n.valence}`} />
+                      <span className="soulcard-t">{n.pill}</span>
+                      <span className="soulcard-c">›</span>
+                    </button>
                   ))}
                 </div>
               ) : (

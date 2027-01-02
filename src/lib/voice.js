@@ -80,14 +80,17 @@ export function useCaddiVoice() {
   }, [voiceOn, getToken]);
 
   // Listen once; live transcript via onInterim, the final text via onFinal.
-  const startListening = useCallback(({ auto = false, onInterim, onFinal } = {}) => {
+  const startListening = useCallback(({ auto = false, onInterim, onFinal, _delayed = false } = {}) => {
     if (!SR || listening) return;
-    primeAudio(); stopSpeaking();
+    // discipline: never auto-open the mic while the caddie is speaking
+    const cur = audioRef.current;
+    if (auto && cur && cur.src && !cur.paused && !cur.ended) return;
+    primeAudio();
+    if (!auto) stopSpeaking();
     // after TTS playback iOS needs a beat to release the audio session,
     // or the mic starts "listening" to nothing
-    if (auto && !startListening._settled) {
-      startListening._settled = true;
-      setTimeout(() => { startListening._settled = false; startListening({ auto, onInterim, onFinal }); }, 600);
+    if (auto && !_delayed) {
+      setTimeout(() => startListening({ auto, onInterim, onFinal, _delayed: true }), 600);
       return;
     }
     const rec = new SR();
