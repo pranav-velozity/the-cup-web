@@ -117,6 +117,8 @@ import { useNav } from "../store.jsx";
 import { Spinner, Wordmark } from "../components.jsx";
 import InstallPrompt, { InstallButton } from "../components/InstallPrompt.jsx";
 import { getRecent } from "../lib/recent.js";
+import SoulOrb from "../components/SoulOrb.jsx";
+import { buildSoul } from "../lib/soul.js";
 import { useCaddiVoice, useCaddiStatus } from "../lib/voice.js";
 import { soundOn, setSoundOn } from "../lib/sound.js";
 import { hasUnseen } from "./Notifications.jsx";
@@ -172,12 +174,13 @@ export default function Home() {
   const { user } = useUser();
   const { go } = useNav();
   const [items, setItems] = useState(null);   // unified "Your golf" list
-  const [gstats, setGstats] = useState(null);  // "Your game" tiles
+  const [gstats, setGstats] = useState(null);  // soul input
+  const [ghcp, setGhcp] = useState(null);
   const [goals, setGoals] = useState([]);      // the contract
   const [seasonPick, setSeasonPick] = useState(null); // {action, groups} when >1 group
   const askRef = useRef(null);
   useEffect(() => {
-    rounds.stats().then((r) => setGstats(r?.stats || null)).catch(() => {});
+    rounds.stats().then((r) => { setGstats(r?.stats || null); setGhcp(r?.handicap?.index ?? null); }).catch(() => {});
     goalsApi.list().then((g) => setGoals(Array.isArray(g) ? g : [])).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -405,49 +408,27 @@ export default function Home() {
           )}
 
         {(() => {
-          const g = gstats;
-          const fw = g?.fairways;
-          const missBias = fw ? (fw.missRight > fw.missLeft ? "right" : fw.missLeft > fw.missRight ? "left" : null) : null;
-          const leak = g?.vsParByParType
-            ? Object.entries({ "par 3s": g.vsParByParType.par3, "par 4s": g.vsParByParType.par4, "par 5s": g.vsParByParType.par5 })
-                .filter(([, v]) => v != null).sort((a, b) => b[1] - a[1])[0] : null;
-          const tiles = [
-            { k: "putt", ic: "⛳", l: "Putting", v: g?.putting ? g.putting.avgPerHole : "—",
-              sub: g?.putting ? `${g.putting.threePutts} three-putts` : "track putts to unlock",
-              q: "Look at my putting numbers — how do I cut out the three-putts?" },
-            { k: "drive", ic: "🎯", l: "Fairways", v: fw ? `${fw.hitPercent}%` : "—",
-              sub: fw ? (missBias ? `miss is ${missBias}` : "no miss bias") : "tap FW each hole to unlock",
-              q: missBias ? `My miss is ${missBias} off the tee — what should I work on?` : "How do I hit more fairways?" },
-            { k: "leak", ic: "📈", l: "Biggest leak", v: leak ? `+${leak[1]}` : "—",
-              sub: leak ? `on ${leak[0]}` : "post rounds to unlock",
-              q: leak ? `I lose ${leak[1]} a hole on ${leak[0]} — how do I fix that?` : "Where am I losing the most shots?" },
-            { k: "trouble", ic: "🧯", l: "Damage", v: g ? (g.doublesPerRound ?? "—") : "—",
-              sub: g ? `doubles/round · ${g.penaltiesPerRound ?? 0} pen` : "post rounds to unlock",
-              q: "How do I stop making doubles?" },
-          ];
+          const soul = buildSoul(gstats, ghcp, goals);
+          const open = (q) => go("game", { params: { seed: q } });
+          const pills = [soul?.leak, soul?.strength].filter(Boolean);
           return (
             <>
               <div className="lab" style={{ marginTop: 22 }}>Your game</div>
-              {goals.length > 0 && (
-                <div className="goalchips">
-                  {goals.map((gl) => (
-                    <button key={gl.id} className="goalchip"
-                      onClick={() => { setAsk(`How am I tracking on my goal: ${gl.title}?`); askRef.current?.focus(); }}>
-                      🎯 {gl.title}
-                    </button>
+              {soul?.sentence && <div className="soulline">{soul.sentence}</div>}
+              <SoulOrb headliners={soul?.headliners || []} litDims={soul?.litDims || []} height={252}
+                onNeuron={(n) => open(n.ask)}
+                onDim={(d) => open(`Tell me about my ${d.toLowerCase()} — what do you see?`)} />
+              {pills.length ? (
+                <div className="soulpills">
+                  {pills.map((n) => (
+                    <button key={n.key} className={`soulpill ${n.valence}`} onClick={() => open(n.ask)}>{n.pill} ›</button>
                   ))}
                 </div>
+              ) : (
+                <p className="muted" style={{ textAlign: "center", fontSize: 12.5 }}>
+                  Play a round, tap in putts and fairways — your soul lights up from there.
+                </p>
               )}
-              <div className="gametiles">
-                {tiles.map((t) => (
-                  <button key={t.k} className="gtile" onClick={() => { setAsk(t.q); askRef.current?.focus(); }}>
-                    <span className="gt-ic">{t.ic}</span>
-                    <b>{t.v}</b>
-                    <span className="gt-lab">{t.l}</span>
-                    <span className="gt-sub">{t.sub}</span>
-                  </button>
-                ))}
-              </div>
             </>
           );
         })()}
@@ -455,7 +436,7 @@ export default function Home() {
         <InstallButton />
 
         <div style={{ textAlign: "center", marginTop: 28, marginBottom: 4 }}>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v5.1</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v5.2</div>
         </div>
       </div>
 
