@@ -51,7 +51,21 @@ export default function Game() {
       <div className="pad pad-dock">
         {!loaded ? <Spinner /> : (
           <>
-            {soul?.sentence && <div className="soulline">{soul.sentence}</div>}
+            <div className="gamehead">
+              <div className="hcpchip"><b>{hcp != null ? hcp : "—"}</b><span>cAddi HCP</span></div>
+              <div className="goalhead">
+                {goals.length ? goals.map((g) => (
+                  <button key={g.id} className="goalrow" onClick={() => nudgeBus.current?.ask?.(`How am I tracking on my goal: ${g.title}?`)}>
+                    🎯 <span>{g.title}</span>
+                    <i onClick={async (e) => { e.stopPropagation(); try { await goalsApi.archive(g.id); setGoals(await goalsApi.list()); } catch { /* fine */ } }}>✕</i>
+                  </button>
+                )) : (
+                  <button className="goalrow" onClick={() => nudgeBus.current?.ask?.("I want to set a goal for my golf — help me pick the right one from my numbers.")}>
+                    🎯 <span>Set your first goal — cAddi will hold you to it</span>
+                  </button>
+                )}
+              </div>
+            </div>
             <SoulOrb headliners={soul?.headliners || []} litDims={soul?.litDims || []} height={280}
               onNeuron={(n) => openAsk(n.ask)}
               onDim={(d) => openAsk(`Tell me about my ${d.toLowerCase()} — what do you see?`)} />

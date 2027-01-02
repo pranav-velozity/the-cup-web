@@ -19,6 +19,25 @@ function grainSprite() {
   x.fillStyle = g; x.beginPath(); x.arc(16, 16, 15, 0, 7); x.fill();
   return new THREE.CanvasTexture(c);
 }
+
+// a little glass ball: grey translucent body, bright top-left highlight,
+// darker rim — reads as a 3D water bubble at any size
+function bubbleSprite() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 48;
+  const x = c.getContext("2d");
+  const body = x.createRadialGradient(20, 18, 3, 24, 24, 22);
+  body.addColorStop(0, "rgba(235,242,245,.9)");
+  body.addColorStop(0.45, "rgba(150,165,172,.45)");
+  body.addColorStop(0.85, "rgba(90,104,112,.5)");
+  body.addColorStop(1, "rgba(90,104,112,0)");
+  x.fillStyle = body; x.beginPath(); x.arc(24, 24, 22, 0, 7); x.fill();
+  const hi = x.createRadialGradient(17, 15, 0, 17, 15, 8);
+  hi.addColorStop(0, "rgba(255,255,255,.95)");
+  hi.addColorStop(1, "rgba(255,255,255,0)");
+  x.fillStyle = hi; x.beginPath(); x.arc(17, 15, 8, 0, 7); x.fill();
+  return new THREE.CanvasTexture(c);
+}
  // vertical exaggeration
 
 // bilinear sample of the green mask so the edge feathers instead of stair-stepping
@@ -91,6 +110,8 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
   const hostRef = useRef(null);
   const fillRef = useRef(fill);
   fillRef.current = fill;
+  const onPlaceRef = useRef(onPlace);
+  onPlaceRef.current = onPlace;
   const world = useRef(null);   // three objects
   const stateRef = useRef({});  // mutable frame state
 
@@ -151,7 +172,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
     for (let i = 0; i < N; i++) puv.push({ u: Math.random(), v: Math.random(), life: Math.random() * 200 });
     pGeo.setAttribute("position", new THREE.BufferAttribute(pArr, 3));
     const grains = new THREE.Points(pGeo, new THREE.PointsMaterial({
-      color: 0x2E5A68, size: 0.51, map: grainSprite(), transparent: true, opacity: 0.55, depthWrite: false, alphaTest: 0.08,
+      color: 0xFFFFFF, size: 0.77, map: bubbleSprite(), transparent: true, opacity: 0.85, depthWrite: false, alphaTest: 0.05,
     }));
     grains.renderOrder = 3;
     scene.add(grains);
@@ -218,7 +239,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
         const ray = new THREE.Raycaster();
         ray.setFromCamera(ndc, cam);
         const hit = ray.intersectObject(mesh)[0];
-        if (hit?.uv) onPlace?.({ u: hit.uv.x, v: 1 - hit.uv.y });
+        if (hit?.uv) onPlaceRef.current?.({ u: hit.uv.x, v: 1 - hit.uv.y });
       }
     };
     host.addEventListener("pointerdown", onDown);
@@ -253,7 +274,7 @@ export default function LivingGreen({ grid, ball, pin, stimp, placing, onPlace, 
         const gx = (grid.heightAtUV(Math.min(1, g.u + e), g.v) - grid.heightAtUV(Math.max(0, g.u - e), g.v));
         const gy = (grid.heightAtUV(g.u, Math.min(1, g.v + e)) - grid.heightAtUV(g.u, Math.max(0, g.v - e)));
         const mag = Math.hypot(gx, gy);
-        const drift = 0.0011 * ((st.stimp || 10) / 10);
+        const drift = 0.00075 * ((st.stimp || 10) / 10);
         if (mag > 0.06) { g.u -= (gx / mag) * drift; g.v -= (gy / mag) * drift; }
         g.life--;
         const r = Math.round(g.v * (grid.rows - 1)), c = Math.round(g.u * (grid.cols - 1));

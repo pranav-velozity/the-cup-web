@@ -301,8 +301,6 @@ export default function Home() {
       <div className="pad" ref={padRef}>
         <InstallPrompt />
 
-        {/* cAddi opens the conversation */}
-        <div className="homecline"><span className="homecline-name"><Wordmark size={11} /></span> {daypart}, {first}.{recent ? ` ${recent.name} is live —` : ""} what are we playing?</div>
 
       {/* the concierge dock — talk or type, thumb height */}
       <div className="homedock docktop">
@@ -323,7 +321,7 @@ export default function Home() {
               {listening ? "●" : "\uD83C\uDF99"}
             </button>
           )}
-          <input ref={askRef} placeholder={listening ? "Listening…" : "Tell cAddi — a round, a tournament, a code…"}
+          <input ref={askRef} placeholder={listening ? "Listening…" : `${daypart}, ${first} — what are we playing?`}
             value={ask} enterKeyHint="go" onChange={(e) => setAsk(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { autoLoop.current = false; primeAudio(); send(); } }} />
           <button className="csend" style={{ width: 38, height: 38 }}
@@ -365,7 +363,7 @@ export default function Home() {
 
         {/* one list to rule them all */}
 
-        <div className="lab" style={{ marginTop: 18 }}>Your golf</div>
+        <div className="lab" style={{ marginTop: 16 }}>Your golf</div>
         {/* one smart hero: the live thing, else a quick round */}
         {recent ? (
           <button className="continuecard" onClick={() => go("board", { code: recent.code })}>
@@ -392,7 +390,7 @@ export default function Home() {
           items.length === 0 ? (
             <p className="muted" style={{ fontSize: 13 }}>Nothing yet — tee something up above.</p>
           ) : (
-            items.slice(0, 2).map((it) =>
+            items.slice(0, 1).map((it) =>
               it.kind === "tournament" ? (
                 <TournamentRow key={it.id} t={it} sub={it.sub} onOpen={it.open}
                   onDelete={mineIds.has(it.t.id) ? () => del(it.t) : null} />
@@ -406,15 +404,19 @@ export default function Home() {
                 </button>
               ))
           )}
+        {Array.isArray(items) && items.length > 1 && (
+          <button className="golftrail" onClick={() => go("rounds")}>
+            {items.slice(1, 3).map((it) => it.title || it.name || "round").join(" · ")} · all ›
+          </button>
+        )}
 
         {(() => {
           const soul = buildSoul(gstats, ghcp, goals);
-          const open = (q) => go("game", { params: { seed: q } });
+          const open = (q) => { setAsk(q); askRef.current?.focus(); };
           const pills = [soul?.leak, soul?.strength].filter(Boolean);
           return (
             <>
               <div className="lab" style={{ marginTop: 22 }}>neuron<span className="nplus">+</span></div>
-              {soul?.sentence && <div className="soulline">{soul.sentence}</div>}
               <SoulOrb headliners={soul?.headliners || []} litDims={soul?.litDims || []} height={252}
                 onNeuron={(n) => open(n.ask)}
                 onDim={(d) => open(`Tell me about my ${d.toLowerCase()} — what do you see?`)} />
@@ -436,7 +438,7 @@ export default function Home() {
         <InstallButton />
 
         <div style={{ textAlign: "center", marginTop: 28, marginBottom: 4 }}>
-          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v5.2</div>
+          <div style={{ fontSize: 9, color: "var(--mut)", opacity: .45, marginTop: 3, letterSpacing: ".14em" }}><Wordmark size={9} /> · v5.3</div>
         </div>
       </div>
 

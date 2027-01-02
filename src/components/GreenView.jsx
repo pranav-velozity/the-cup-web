@@ -69,7 +69,7 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
 
   return (
     <div className={fs ? "greenfs" : "greenwrap"}>
-      {fs && <button className="gfs-x" onClick={() => setFs(false)}>✕</button>}
+      {fs && <button className="gfs-x gfs-close" onClick={() => setFs(false)}>✕ Close</button>}
       <div className="greenread">
         {solved ? (
           <>
@@ -89,18 +89,17 @@ export default function GreenView({ data, position, pinPos, holeNumber, approach
           </span>
         )}
       </div>
+      <div className="lg-wrap">
+        {!fs && <button className="gfs-x lg-expand" aria-label="Full screen" onClick={() => setFs(true)}>⤢</button>}
       <Suspense fallback={<div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>Building the green…</p></div>}>
         <LivingGreen grid={grid} ball={ball} pin={pin} stimp={10} placing={placing} onPlace={onPlace} onSolve={onSolve} fill={fs} dims={dims} pdims={pd} />
       </Suspense>
+      </div>
       <div className="greenlegend">
         <button className="honorbtn" style={{ marginLeft: "auto", padding: "4px 10px", fontSize: 11 }}
           onClick={() => setPlacing(placing === "pin" ? "ball" : "pin")}>
           {placing === "pin" ? "Tap to set the pin" : "Move pin"}
         </button>
-        {!fs && (
-          <button className="honorbtn" style={{ padding: "4px 10px", fontSize: 11 }} aria-label="Full screen"
-            onClick={() => setFs(true)}>⤢</button>
-        )}
       </div>
       <div className="attr">Hole {holeNumber} green · drag to orbit · pinch to zoom · Data by GolfKit · lidar: USGS 3DEP</div>
     </div>
