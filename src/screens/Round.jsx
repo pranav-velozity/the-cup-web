@@ -32,6 +32,7 @@ export default function Round() {
   const [posted, setPosted] = useState(null);   // post result
   const [debrief, setDebrief] = useState(null); // the car-park moment
   const [view, setView] = useState("card");     // card | course
+  const [voicePin, setVoicePin] = useState(null); // {depth, side, n} from "pin is back left"
   const [pack, setPack] = useState(null);        // null=not loaded, "loading", false=failed, obj
   const [wind, setWind] = useState(null);
   const [pins, setPins] = useState({});          // hole -> pos
@@ -306,6 +307,20 @@ export default function Round() {
       goals: soulRef.current?.goals?.length ? soulRef.current.goals.map((g) => g.title) : undefined,
       score: { gross: round?.gross_total, vsPar: round?.vs_par, stableford: round?.stableford, holesPlayed: round?.holes_played },
     };
+    // the full card, hole by hole with the captured stats, so "where did I
+    // lose shots" is answerable from what the player actually did
+    if (sc && round?.holes?.length) {
+      ctx.card = round.holes.map((g, i) => {
+        if (g == null) return null;
+        const par = sc.par[i], d = g - par;
+        let s = `H${i + 1} par${par} si${sc.si[i]}: ${g} (${d === 0 ? "E" : d > 0 ? `+${d}` : d})`;
+        const pu = round.putts?.[i]; if (pu != null) s += `, ${pu} putts`;
+        const fw = round.fairways?.[i];
+        if (fw) s += fw === "hit" ? ", fairway hit" : `, fairway missed ${fw}`;
+        const pen = round.penalties?.[i]; if (pen) s += `, ${pen} penalty`;
+        return s;
+      }).filter(Boolean).join("; ");
+    }
     if (sc) ctx.holeFacts = { par: sc.par[sel], yards: sc.yards[sel], si: sc.si[sel] };
     if (packHole) {
       const green = packHole.map?.points?.green || packHole.geometry?.green || {};
@@ -349,6 +364,17 @@ export default function Round() {
   // "show me the green" — the screen answers itself, instantly and free.
   const localIntent = (t) => {
     if (!round?.course_id) return null;
+    // "pin is back left today" — place the flag by voice, on the real green
+    if (/\bpin\b/i.test(t) && !/\bshow\b/i.test(t)) {
+      const words = (t.match(/\b(front|back|middle|center|centre|left|right)\b/gi) || []).map((w) => w.toLowerCase());
+      if (words.length) {
+        const depth = words.find((w) => w === "front" || w === "back" || w === "middle") || "middle";
+        const side = words.find((w) => w === "left" || w === "right") || "center";
+        setVoicePin({ depth, side, n: Date.now() });
+        openCourse(); setView("green"); loadGreen(sel + 1);
+        return `Pin's ${depth}${side === "center" ? "" : ` ${side}`}. Green's up — numbers follow the flag.`;
+      }
+    }
     const m = /\b(?:show|open|switch(?:\s+to)?|go\s+to|see|bring\s+up|pull\s+up)\b[^.]*?\b(green|course|map|card|score)/i.exec(t)
       || /^(green|course|map|card)[.!?]?$/i.exec(t);
     if (!m) return null;
@@ -447,7 +473,9 @@ export default function Round() {
             <div className="viewport vp-empty"><p className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}>No lidar for this green — the card still works.</p></div>
           ) : (
             <GreenView data={greens[sel + 1]} position={stagePos} pinPos={pins[sel + 1]} holeNumber={sel + 1}
-              onRead={(read) => fireNudge("putt_moment", { puttRead: read })}
+              voicePin={voicePin}
+              onRead={(read) => fireNudge("putt_moment", { puttRead: read },
+                nudgeBus.current?.handsFree?.() ? `putt:${sel + 1}:${Date.now()}` : null)}
               approachDeg={(() => {
                 const t = packHole?.map?.points?.tee || packHole?.geometry?.tee;
                 const gc = packHole?.map?.points?.green?.center || packHole?.geometry?.green?.center;

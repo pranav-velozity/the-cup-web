@@ -256,6 +256,19 @@ export function greenDims(grid, approachDeg) {
   };
 }
 
+// "pin is back left" spoken on the tee -> a real spot on this green:
+// 25/50/75% along the front-to-back chord, pushed halfway toward the edge.
+export function pinZoneUV(grid, approachDeg, zone) {
+  const dims = greenDims(grid, approachDeg);
+  if (!dims) return null;
+  const lerp = (A, B, k) => ({ u: A.u + (B.u - A.u) * k, v: A.v + (B.v - A.v) * k });
+  const depthK = zone?.depth === "front" ? 0.25 : zone?.depth === "back" ? 0.75 : 0.5;
+  const base = lerp(dims.depthA, dims.depthB, depthK);
+  const sideK = zone?.side === "left" ? -0.5 : zone?.side === "right" ? 0.5 : 0;
+  const half = { u: (dims.lineB.u - dims.lineA.u) / 2, v: (dims.lineB.v - dims.lineA.v) / 2 };
+  return { u: base.u + half.u * sideK, v: base.v + half.v * sideK };
+}
+
 // The flag's own numbers: green in front of and behind the pin along the
 // approach, and how wide the green is at the pin's section.
 export function pinDims(grid, approachDeg, pinUV) {

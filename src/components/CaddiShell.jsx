@@ -27,6 +27,14 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
   const [openFeed, setOpenFeed] = useState(true);
   const logRef = useRef(null);
   const autoLoop = useRef(false);
+  // Caddie Mode: hands-free through the round — the mic reopens after every
+  // spoken line, nudges included. Arming it is the one tap iOS needs to
+  // unlock audio for the whole session.
+  const [handsFree, setHandsFree] = useState(() => {
+    try { return localStorage.getItem("toto-caddi-handsfree") === "1"; } catch { return false; }
+  });
+  const handsFreeRef = useRef(handsFree);
+  handsFreeRef.current = handsFree;
   const status = useCaddiStatus(api);
   const { srSupported, listening, startListening: vStart, stopListening, voiceOn, setVoiceOn,
           speak: vSpeak, primeAudio } = useCaddiVoice();
@@ -52,6 +60,7 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
       },
       muted: () => ignored.current >= 2,
       ask: (q) => { autoLoop.current = false; send(q); },
+      handsFree: () => handsFreeRef.current,
     };
     return () => { bus.current = null; };
   });
@@ -59,7 +68,7 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
   const speak = (text) => {
     if (!status.voice) return;
     vSpeak(text, { onEnded: (played) => {
-      if (played && autoLoop.current && srSupported) startListening(true);
+      if (played && (autoLoop.current || handsFreeRef.current) && srSupported) startListening(true);
     } });
   };
 
@@ -70,8 +79,16 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
       onFinal: (t) => {
         const q = (t || heard).trim();
         if (q) { autoLoop.current = true; send(q); }
-        else autoLoop.current = false;
+        else autoLoop.current = handsFreeRef.current; // Caddie Mode stays armed through silence
       } });
+  };
+
+  const toggleHandsFree = () => {
+    const v = !handsFree;
+    setHandsFree(v);
+    try { localStorage.setItem("toto-caddi-handsfree", v ? "1" : "0"); } catch { /* fine */ }
+    if (v) { primeAudio(); setVoiceOn(true); autoLoop.current = true; startListening(); }
+    else { autoLoop.current = false; stopListening(); }
   };
 
   const setPersonaSafe = (p) => {
@@ -172,6 +189,12 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
         {msgs.length > 0 && !openFeed && (
           <button className="cfeed-peek" onClick={() => setOpenFeed(true)}>✦</button>
         )}
+        {srSupported && status.voice && (
+          <button className={`cmic chf${handsFree ? " live" : ""}`} aria-label="Caddie Mode — hands-free"
+            title="Caddie Mode: cAddi speaks and listens through the round" onClick={toggleHandsFree}>
+            {"\uD83C\uDFA7"}
+          </button>
+        )}
         {srSupported && (
           <button className={`cmic${listening ? " live" : ""}`} aria-label="Talk to cAddi"
             onClick={() => (listening ? stopListening() : startListening())}>
@@ -186,7 +209,7 @@ export default function CaddiShell({ context, onLocal, placeholder = "Ask your c
       {inline && (
         <div className="cmeta">
           {status.voice && (
-            <button className={`cpill${voiceOn ? " on" : ""}`}
+            <button className={`ctoggle${voiceOn ? "" : " off"}`}
               onClick={() => { const v = !voiceOn; primeAudio(); setVoiceOn(v); if (!v) autoLoop.current = false; }}>
               {voiceOn ? "\uD83D\uDD0A voice" : "\uD83D\uDD07 voice"}
             </button>
